@@ -1,4 +1,4 @@
-import { icon } from './art.js?v=5';
+import { icon } from './art.js?v=6';
 
 const tools = {
   food: { icon: 'fish', hint: 'Lleva el pescadito hasta Nolan.', target: 'Darle el pescadito a Nolan' },
@@ -9,7 +9,7 @@ const tools = {
 
 const between = (value, min, max) => Math.min(max, Math.max(min, value));
 
-export function mountRoomCare(device, feedback, onCare) {
+export function mountRoomCare(device, feedback, actor, onCare) {
   const scene = device.querySelector('#care-scene');
   const target = device.querySelector('#care-target');
   const pointer = device.querySelector('#care-pointer');
@@ -24,7 +24,6 @@ export function mountRoomCare(device, feedback, onCare) {
   let steps = 0;
   let locked = false;
   let timer;
-  let run;
   let roll;
   let sparkle;
   let sleepTimer;
@@ -49,7 +48,13 @@ export function mountRoomCare(device, feedback, onCare) {
   function focusPoint() {
     if (active === 'play') return { x: steps % 2 ? 24 : 75, y: 77 };
     if (active === 'rest') return { x: 77, y: 29 };
-    return { x: 47, y: 80 };
+    const box = scene.getBoundingClientRect();
+    const sprite = pet.getBoundingClientRect();
+    const face = [.67, .6, .54, .52][Number(room.dataset.stage)] ?? .67;
+    return {
+      x: 100 * (sprite.left - box.left + .46 * sprite.width) / box.width,
+      y: 100 * (sprite.top - box.top + face * sprite.height) / box.height
+    };
   }
 
   function stop(restoreFocus = false) {
@@ -59,7 +64,7 @@ export function mountRoomCare(device, feedback, onCare) {
     holding = undefined;
     active = undefined;
     clearTimeout(timer);
-    run?.cancel();
+    actor.resume();
     roll?.cancel();
     sparkle?.cancel();
     locked = false;
@@ -84,6 +89,7 @@ export function mountRoomCare(device, feedback, onCare) {
   function brush(point) {
     lastStroke = point;
     steps += 1;
+    actor.previewBrush();
     prop.innerHTML = icon('sparkle');
     position(prop, point);
     prop.hidden = false;
@@ -131,14 +137,7 @@ export function mountRoomCare(device, feedback, onCare) {
       { translate: `${-dx}px ${20 - dy}px`, rotate: '0deg' },
       { translate: '0px 0px', rotate: '340deg' }
     ], { duration: 400, easing: 'cubic-bezier(.15,.55,.35,1)' });
-    run = pet.animate([
-      { translate: '0px 0px', offset: 0 },
-      { translate: '0px 0px', offset: .15 },
-      { translate: `${dx * .5}px ${dy * .5 - 8}px`, offset: .35 },
-      { translate: `${dx}px ${dy}px`, offset: .61 },
-      { translate: `${dx * .45}px ${dy * .4 - 9}px`, offset: .82 },
-      { translate: '0px 0px', offset: 1 }
-    ], { duration: 810, easing: 'ease-in-out' });
+    actor.chase({ x, y });
   }
 
   function useTool(point) {
@@ -167,6 +166,7 @@ export function mountRoomCare(device, feedback, onCare) {
       return;
     }
     stop();
+    actor.hold();
     active = kind;
     steps = 0;
     lastStroke = undefined;
@@ -226,4 +226,8 @@ export function mountRoomCare(device, feedback, onCare) {
   });
   cancel.addEventListener('click', exit);
   buttons.forEach((button) => button.addEventListener('click', () => start(button)));
+  const resize = new ResizeObserver(() => {
+    if (active && !locked) position(target, focusPoint());
+  });
+  resize.observe(scene);
 }

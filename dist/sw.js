@@ -1,8 +1,8 @@
-const CACHE = 'nolan-pocket-5';
+const CACHE = 'nolan-pocket-6';
 const ASSETS = [
-  './', './index.html', './styles.css?v=5', './app.js?v=5', './game.js?v=5', './art.js?v=5',
-  './room-care.js?v=5',
-  './manifest.webmanifest', './assets/cuarto.jpg', './assets/nolan.png', './assets/icon-192.png',
+  './', './index.html', './styles.css?v=6', './app.js?v=6', './game.js?v=6', './art.js?v=6',
+  './room-care.js?v=6', './pet-motion.js?v=6',
+  './manifest.webmanifest', './assets/cuarto.jpg', './assets/nolan.png', './assets/nolan-movimiento.png', './assets/icon-192.png',
   './assets/icon-512.png', './assets/icon-maskable.png'
 ];
 const URLS = new Set(ASSETS.map((asset) => new URL(asset, self.registration.scope).href));

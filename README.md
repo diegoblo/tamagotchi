@@ -15,8 +15,10 @@ npm start
 npm test
 ```
 
-La vista previa se abre en http://127.0.0.1:4173. Para desplegar cambios en los archivos de la PWA, actualiza el nombre de la caché en `dist/sw.js`. Los datos guardados se conservan entre versiones dentro del mismo origen.
+La vista previa se abre en http://127.0.0.1:4173. Para desplegar cambios en los archivos de la PWA, actualiza el nombre de la caché en `dist/sw.js` y la versión de las URLs de los módulos y la hoja de estilos. Los datos guardados se conservan entre versiones dentro del mismo origen.
 
 ## Arte
 
 La imagen del cuarto se generó con ImageGen. El encargo fue crear un loft de artista al atardecer en pixel art de 16 bits, con ventanal, una alfombra para Nolan y un escritorio con consola portátil, tableta de dibujo, auriculares y cámara instantánea. Los [cuatro sprites](dist/assets/nolan.png) también se generaron con ImageGen, usando la foto de Nolan como referencia. El encargo fue conservar su pelaje naranja atigrado y blanco, la franja del hocico y los ojos verde avellana en cuatro edades, con la misma pose sentada en pixel art y fondo transparente. Los iconos y la música se dibujan o sintetizan en el código del juego.
+
+Los [fotogramas de movimiento](dist/assets/nolan-movimiento.png), también generados con ImageGen, mantienen las cuatro edades y las manchas de Nolan. El encargo incluyó dos pasos de perfil, un gesto de lamerse la pata y una pose sentada con los ojos cerrados para mimos y siestas.

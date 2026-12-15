@@ -26,15 +26,29 @@ export const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="curr
 
 const sprites = new Image();
 sprites.src = new URL('./assets/nolan.png', import.meta.url).href;
-export const spritesReady = sprites.decode().catch(() => undefined);
+const motion = new Image();
+motion.src = new URL('./assets/nolan-movimiento.png', import.meta.url).href;
+export const spritesReady = Promise.allSettled([sprites.decode(), motion.decode()]);
 const CELL = 144;
+const motionColumns = { 'step-a': 0, 'step-b': 1, groom: 2, closed: 3 };
 
-export function paintCat(canvas, stage) {
+export function paintCat(canvas, stage, { pose = 'idle', facing = 1 } = {}) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!sprites.naturalWidth) return;
+  const column = motionColumns[pose];
+  const animated = Number.isInteger(column) && motion.naturalWidth;
+  const image = animated ? motion : sprites;
+  if (!image.naturalWidth) return;
+
+  ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sprites, stage * CELL, 0, CELL, CELL, 0, 0, canvas.width, canvas.height);
+  if (facing === -1) {
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(image, (animated ? column : stage) * CELL, animated ? stage * CELL : 0,
+    CELL, CELL, 0, 0, canvas.width, canvas.height);
+  ctx.restore();
 }
 
 let audio;

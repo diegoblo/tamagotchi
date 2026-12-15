@@ -46,3 +46,13 @@ test('growth feedback responds to care and pauses without revealing dates', () =
   assert.equal(growthMood(game, date(1)), 'thriving');
   assert.equal(growthMood(game, date(5)), 'returning');
 });
+
+test('old Polaroids and new Polaroids with a pose keep their saved data', () => {
+  const time = date(3).getTime();
+  const oldPhoto = { id: 'old', time, stage: 0 };
+  const posedPhoto = {
+    id: 'posed', time, stage: 0, look: { x: 69, bottom: 9, pose: 'groom', facing: 1 }
+  };
+  const game = { ...newGame(time), photos: [posedPhoto, oldPhoto] };
+  assert.deepEqual(readSave(JSON.stringify(game)).photos, [posedPhoto, oldPhoto]);
+});

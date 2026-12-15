@@ -105,11 +105,17 @@ h1 span { color: #7951b9; }
 .pet-shadow { position: absolute; left: 20%; width: 62%; height: 9%; bottom: 10%; border-radius: 50%; background: #2c10366b; filter: blur(1px); }
 #pet-effect { position: absolute; right: 3%; top: 1%; color: #fff0ac; text-shadow: 2px 2px #4c295f; font: 800 clamp(1.1rem, 3vw, 2rem) var(--mono); pointer-events: none; }
 #pet-effect.active { animation: float-away 1s both; }
-#pet.react { animation: bounce .42s ease-in-out; }
-#pet.resting { animation: nap 1.6s ease-in-out; }
 @keyframes breathe { 50% { transform: scaleY(.97); } }
-@keyframes bounce { 43% { transform: translateY(-10%) scale(1.025); } }
-@keyframes nap { 50% { transform: scaleY(.88) translateY(3%); } }
+.pet-wrap[data-motion="walking"] #pet { animation: nolan-trot .25s steps(2) infinite; }
+.pet-wrap[data-motion="washing"] #pet, .pet-wrap[data-motion="eating"] #pet { animation: nolan-nibble .37s ease-in-out infinite; }
+.pet-wrap[data-motion="purring"] #pet { animation: nolan-purr .65s ease-in-out infinite; }
+.pet-wrap[data-motion="happy"] #pet { animation: nolan-hop .65s ease-out; }
+.pet-wrap[data-motion="dozing"] #pet { animation: nolan-doze 2.2s ease-in-out infinite; }
+@keyframes nolan-trot { 50% { transform: translateY(-2%); } }
+@keyframes nolan-nibble { 50% { transform: rotate(-2.2deg) scaleY(.96); } }
+@keyframes nolan-purr { 50% { transform: rotate(3deg) scale(.98); } }
+@keyframes nolan-hop { 43% { transform: translateY(-9%) scale(1.02); } }
+@keyframes nolan-doze { 0%, 100% { transform: scaleY(.9); } 50% { transform: scaleY(.86); } }
 @keyframes float-away { 0% { opacity: 0; transform: translateY(10%); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-100%); } }
 .camera {
   position: absolute; z-index: 4; right: 11px; bottom: 11px; display: grid; place-items: center;
@@ -156,8 +162,6 @@ h1 span { color: #7951b9; }
   box-shadow: 0 0 0 2px #4c2b5885;
 }
 [data-tool="food"] .care-target svg, [data-tool="love"] .care-target svg { visibility: hidden; }
-.room[data-stage="2"] .care-scene:is([data-tool="food"], [data-tool="love"]) .care-target { margin-top: -3%; }
-.room[data-stage="3"] .care-scene:is([data-tool="food"], [data-tool="love"]) .care-target { margin-top: -4%; }
 .care-pointer, .care-prop { width: 34px; pointer-events: none; }
 .care-pointer { z-index: 2; background: var(--tool-bg); border: 2px solid #fff3f6; box-shadow: 0 3px 1px #45244792; }
 .care-pointer svg, .care-prop svg { width: 21px; height: 21px; }
@@ -294,7 +298,7 @@ dialog::backdrop { background: #21103280; }
   .pet-wrap { width: 29%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
 .care.cared-today .action-icon { position: relative; }
 .care.cared-today .action-icon::after {

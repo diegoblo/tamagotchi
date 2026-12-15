@@ -1,12 +1,14 @@
-import { SAVE_KEY, care, growthMood, meter, needs, progress, readSave, stages } from './game.js?v=5';
-import { icon, paintCat, spritesReady, toggleMusic } from './art.js?v=5';
-import { mountRoomCare } from './room-care.js?v=5';
+import { SAVE_KEY, care, growthMood, meter, needs, progress, readSave, stages } from './game.js?v=6';
+import { icon, paintCat, spritesReady, toggleMusic } from './art.js?v=6';
+import { mountRoomCare } from './room-care.js?v=6';
+import { mountPetMotion } from './pet-motion.js?v=6';
 
 let floatingWindow;
 const $ = (id) => document.getElementById(id) ?? floatingWindow?.document.getElementById(id);
 const badge = $('stage-badge');
 const pet = $('pet');
 const room = $('room');
+const actor = mountPetMotion(room, $('pet-wrap'), pet);
 const effect = $('pet-effect');
 const feedback = $('pet-message');
 const backdrop = $('backdrop');
@@ -60,7 +62,7 @@ function render() {
   badge.textContent = title;
   room.dataset.stage = String(stage);
   pet.setAttribute('aria-label', `Nolan, gato ${title.toLowerCase()}`);
-  paintCat(pet, stage);
+  actor.setStage(stage);
   $('clock').textContent = clockFormat.format(new Date());
 
   for (const [key, need] of Object.entries(needs)) {
@@ -85,22 +87,20 @@ function render() {
   $('album-count').textContent = count ? `${count} ${count === 1 ? 'recuerdo' : 'recuerdos'}` : 'Guarda su primera foto';
 }
 
-function message(text, symbol = '', animation = 'react') {
+function message(text, symbol = '') {
   feedback.textContent = text;
   if (!symbol) return;
   effect.classList.remove('active');
-  pet.classList.remove('react', 'resting');
   room.classList.remove('flash');
   void pet.offsetWidth;
   effect.textContent = symbol;
   effect.classList.add('active');
-  pet.classList.add(animation);
 }
 
-function addPhoto(state, date) {
+function addPhoto(state, date, look) {
   const time = date.getTime();
   const id = globalThis.crypto?.randomUUID?.() ?? `${time}-${Math.random().toString(36).slice(2)}`;
-  const photo = { id, time, stage: progress(state, date).stage };
+  const photo = { id, time, stage: progress(state, date).stage, look };
   return { ...state, photos: [photo, ...state.photos].slice(0, 18) };
 }
 
@@ -116,11 +116,12 @@ function giveCare(key) {
     effect = '✦';
     return addPhoto(next, date);
   });
-  message(text, effect, key === 'rest' ? 'resting' : 'react');
+  actor.react(key);
+  message(text, effect);
 }
 
 function takePhoto() {
-  change((current) => addPhoto(current, new Date()));
+  change((current) => addPhoto(current, new Date(), actor.snapshot()));
   message('¡Clic! Una Polaroid para tu álbum.', '✧');
   room.classList.add('flash');
 }
@@ -142,10 +143,12 @@ function drawPhoto(canvas, photo, print = false) {
   }
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = 96;
-  paintCat(sprite, photo.stage);
+  paintCat(sprite, photo.stage, photo.look ?? {});
   context.imageSmoothingEnabled = false;
   const size = w * .26;
-  context.drawImage(sprite, edge + (w - size) / 2, edge + h - size - h * .04, size, size);
+  const x = Number.isFinite(photo.look?.x) ? Math.min(84, Math.max(16, photo.look.x)) / 100 : .5;
+  const bottom = Number.isFinite(photo.look?.bottom) ? Math.min(20, Math.max(2, photo.look.bottom)) / 100 : .04;
+  context.drawImage(sprite, edge + w * x - size / 2, edge + h * (1 - bottom) - size, size, size);
   if (!print) return;
   context.fillStyle = '#513660';
   context.font = 'bold 22px monospace';
@@ -389,10 +392,12 @@ async function openFloat() {
   // Paths must keep the original origin when the node moves to about:blank.
   backdrop.src = new URL('./assets/cuarto.jpg', document.baseURI).href;
   floatingDocument.body.append(device);
+  actor.reconnect();
   $('floating-placeholder').hidden = false;
   floatButton.setAttribute('aria-pressed', 'true');
   floatingWindow.addEventListener('pagehide', () => {
     $('device-home').prepend(device);
+    actor.reconnect();
     floatingWindow = undefined;
     $('floating-placeholder').hidden = true;
     floatButton.setAttribute('aria-pressed', 'false');
@@ -416,7 +421,7 @@ fillIcons(document);
 render();
 void spritesReady.then(render);
 
-mountRoomCare(device, feedback, giveCare);
+mountRoomCare(device, feedback, actor, giveCare);
 document.querySelectorAll('[data-dialog]').forEach((button) => {
   button.onclick = () => openDialog(button.dataset.dialog);
 });
