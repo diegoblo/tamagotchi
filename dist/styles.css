@@ -201,7 +201,7 @@ dialog::backdrop { background: #21103280; }
 .pip-body .console-head { min-height: 34px; padding: 0 3px; font-size: .63rem; }
 .pip-body .console-foot { min-height: 34px; padding: 3px; }
 .pip-body .pet-message { font-size: .72rem; }
-.pip-body .room { height: min(58dvh, 68vw); min-height: 115px; aspect-ratio: auto; border-radius: 8px; }
+.pip-body .room { height: min(53dvh, 68vw); min-height: 115px; aspect-ratio: auto; border-radius: 8px; }
 .pip-body .pet-wrap { width: min(33%, 107px); }
 .pip-body .camera { width: 34px; height: 34px; bottom: 6px; right: 6px; }
 .pip-body .room-clock { font-size: .65rem; }
