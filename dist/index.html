@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=6">
-  <script type="module" src="./app.js?v=6"></script>
+  <link rel="stylesheet" href="./styles.css?v=8">
+  <script type="module" src="./app.js?v=8"></script>
 </head>
 <body>
   <header class="topbar">
@@ -43,12 +43,14 @@
             <div class="console-head">
               <span><i></i> EL CUARTO DE NOLAN</span>
               <span id="stage-badge" class="stage-badge">Bebé</span>
+              <button id="floating-sound" class="icon-button mini-close" type="button" aria-label="Activar música" aria-pressed="false" title="Música"><span data-icon="muted"></span></button>
               <button id="return-window" type="button" class="icon-button mini-close" title="Volver a la ventana principal" aria-label="Volver a la ventana principal"><span data-icon="pip"></span></button>
             </div>
             <div class="room" id="room">
               <img src="./assets/cuarto.jpg" class="backdrop" id="backdrop" alt="" draggable="false">
               <div id="room-shade" class="room-shade"></div>
               <span class="room-clock"><span data-icon="moon"></span> <span id="clock">En casa</span></span>
+              <canvas id="nap-basket" class="nap-basket" width="144" height="144" aria-hidden="true"></canvas>
               <div class="pet-wrap" id="pet-wrap">
                 <div class="pet-shadow"></div>
                 <canvas width="96" height="96" id="pet" aria-label="Nolan, gato bebé" role="img"></canvas>
@@ -57,7 +59,9 @@
               <div id="care-scene" class="care-scene" hidden>
                 <button id="care-target" class="care-target" type="button" aria-describedby="pet-message"></button>
                 <span id="care-pointer" class="care-pointer" aria-hidden="true" hidden></span>
+                <span id="ball-shadow" class="ball-shadow" aria-hidden="true" hidden></span>
                 <span id="care-prop" class="care-prop" aria-hidden="true" hidden></span>
+                <div id="food-tray" class="food-tray" role="group" aria-label="Elegir comida" hidden></div>
               </div>
               <button id="camera" class="camera" type="button" title="Hacer una Polaroid" aria-label="Hacer una Polaroid"><span data-icon="camera"></span></button>
             </div>
@@ -71,8 +75,8 @@
           <div class="care-actions" aria-label="Acciones de cuidado">
             <button type="button" data-care="food" aria-pressed="false" class="care food"><span class="action-icon" data-icon="bowl"></span>Comer</button>
             <button type="button" data-care="play" aria-pressed="false" class="care play"><span class="action-icon" data-icon="game"></span>Jugar</button>
-            <button type="button" data-care="love" aria-pressed="false" class="care love"><span class="action-icon" data-icon="brush"></span>Mimos</button>
-            <button type="button" data-care="rest" aria-pressed="false" class="care rest"><span class="action-icon" data-icon="moon"></span>Siesta</button>
+            <button type="button" data-care="love" aria-pressed="false" class="care love"><span class="action-icon" data-icon="hand"></span>Mimos</button>
+            <button type="button" data-care="rest" aria-pressed="false" class="care rest"><span class="action-icon" data-icon="moon"></span><span id="rest-label">Siesta</span></button>
           </div>
           <div class="floating-meters" id="floating-meters" aria-label="Estado de Nolan"></div>
         </section>

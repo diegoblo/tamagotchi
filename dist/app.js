@@ -1,14 +1,15 @@
-import { SAVE_KEY, care, growthMood, meter, needs, progress, readSave, stages } from './game.js?v=6';
-import { icon, paintCat, spritesReady, toggleMusic } from './art.js?v=6';
-import { mountRoomCare } from './room-care.js?v=6';
-import { mountPetMotion } from './pet-motion.js?v=6';
+import { SAVE_KEY, care, growthMood, meter, needs, progress, readSave, stages } from './game.js?v=8';
+import { icon, paintBasket, paintCat, spritesReady } from './art.js?v=8';
+import { setMusicMood, toggleMusic } from './music.js?v=8';
+import { mountRoomCare } from './room-care.js?v=8';
+import { basketSpot, mountPetMotion } from './pet-motion.js?v=8';
 
 let floatingWindow;
 const $ = (id) => document.getElementById(id) ?? floatingWindow?.document.getElementById(id);
 const badge = $('stage-badge');
 const pet = $('pet');
 const room = $('room');
-const actor = mountPetMotion(room, $('pet-wrap'), pet);
+const actor = mountPetMotion(room, $('pet-wrap'), pet, updateNap);
 const effect = $('pet-effect');
 const feedback = $('pet-message');
 const backdrop = $('backdrop');
@@ -32,6 +33,9 @@ let state = readSave();
 let storageAvailable = true;
 let installPrompt;
 let arcadeSession = 0;
+let musicPlaying = false;
+let dreaming = false;
+const musicButtons = [$('sound'), $('floating-sound')];
 
 try {
   state = readSave(localStorage.getItem(SAVE_KEY));
@@ -72,8 +76,13 @@ function render() {
     $(`value-${key}`).textContent = `${value}%`;
     const action = device.querySelector(`[data-care="${key}"]`);
     action.classList.toggle('cared-today', today.includes(key));
-    action.title = today.includes(key) ? 'Cuidado hecho hoy. Puedes repetirlo.' : 'Elegir este cuidado';
-    action.setAttribute('aria-label', `${action.textContent.trim()}${today.includes(key) ? ', cuidado hecho hoy' : ''}`);
+    if (key === 'rest' && $('rest-label').textContent === 'Despertar') {
+      action.title = 'Despertar a Nolan';
+      action.setAttribute('aria-label', 'Despertar a Nolan');
+    } else {
+      action.title = today.includes(key) ? 'Cuidado hecho hoy. Puedes repetirlo.' : 'Elegir este cuidado';
+      action.setAttribute('aria-label', `${action.textContent.trim()}${today.includes(key) ? ', cuidado hecho hoy' : ''}`);
+    }
   }
   const growth = growthMood(state);
   const [label, hint] = growthLabels[growth];
@@ -104,10 +113,19 @@ function addPhoto(state, date, look) {
   return { ...state, photos: [photo, ...state.photos].slice(0, 18) };
 }
 
-function giveCare(key) {
+function giveCare(key, details) {
+  if (key === 'rest') {
+    actor.react(key);
+    message('Nolan va hacia su cestita.');
+    return;
+  }
+  recordCare(key, details);
+}
+
+function recordCare(key, details = {}, animate = true) {
   const date = new Date();
-  let effect = needs[key].effect;
-  let text = needs[key].message;
+  let effect = details.symbol ?? needs[key].effect;
+  let text = details.message ?? needs[key].message;
   change((current) => {
     const next = care(current, key, date);
     const stage = progress(next, date).stage;
@@ -116,8 +134,29 @@ function giveCare(key) {
     effect = '✦';
     return addPhoto(next, date);
   });
-  actor.react(key);
+  if (animate) actor.react(key);
   message(text, effect);
+}
+
+function updateMusicButtons() {
+  const title = dreaming ? 'Música de siesta' : 'Música';
+  for (const button of musicButtons) {
+    button.title = title;
+    button.setAttribute('aria-pressed', String(musicPlaying));
+    button.setAttribute('aria-label', `${musicPlaying ? 'Pausar' : 'Activar'} música${dreaming ? ' de siesta' : ''}`);
+    button.firstElementChild.innerHTML = icon(musicPlaying ? 'sound' : 'muted');
+  }
+}
+
+function updateNap(phase) {
+  dreaming = phase === 'asleep';
+  room.classList.toggle('sleeping', dreaming);
+  $('rest-label').textContent = phase === 'awake' ? 'Siesta' : 'Despertar';
+  device.querySelector('[data-care=rest]').setAttribute('aria-pressed', String(phase !== 'awake'));
+  setMusicMood(dreaming ? 'dream' : 'day');
+  updateMusicButtons();
+  if (dreaming) recordCare('rest', { message: 'Nolan se acurruca y se queda dormido.', symbol: '' }, false);
+  else render();
 }
 
 function takePhoto() {
@@ -148,7 +187,18 @@ function drawPhoto(canvas, photo, print = false) {
   const size = w * .26;
   const x = Number.isFinite(photo.look?.x) ? Math.min(84, Math.max(16, photo.look.x)) / 100 : .5;
   const bottom = Number.isFinite(photo.look?.bottom) ? Math.min(20, Math.max(2, photo.look.bottom)) / 100 : .04;
+  if (photo.look?.pose !== 'sleep') {
+    const bed = document.createElement('canvas');
+    bed.width = bed.height = 144;
+    paintBasket(bed);
+    context.drawImage(bed, edge + w * basketSpot.x / 100 - size / 2,
+      edge + h * (1 - basketSpot.bottom / 100) - size, size, size);
+  }
   context.drawImage(sprite, edge + w * x - size / 2, edge + h * (1 - bottom) - size, size, size);
+  if (photo.look?.pose === 'sleep') {
+    context.fillStyle = '#21104149';
+    context.fillRect(edge, edge, w, h);
+  }
   if (!print) return;
   context.fillStyle = '#513660';
   context.font = 'bold 22px monospace';
@@ -393,11 +443,13 @@ async function openFloat() {
   backdrop.src = new URL('./assets/cuarto.jpg', document.baseURI).href;
   floatingDocument.body.append(device);
   actor.reconnect();
+  roomCare.reconnect();
   $('floating-placeholder').hidden = false;
   floatButton.setAttribute('aria-pressed', 'true');
   floatingWindow.addEventListener('pagehide', () => {
     $('device-home').prepend(device);
     actor.reconnect();
+    roomCare.reconnect();
     floatingWindow = undefined;
     $('floating-placeholder').hidden = true;
     floatButton.setAttribute('aria-pressed', 'false');
@@ -419,9 +471,12 @@ $('floating-meters').innerHTML = Object.entries(needs).map(([key, need]) => `<di
 
 fillIcons(document);
 render();
-void spritesReady.then(render);
+void spritesReady.then(() => {
+  paintBasket($('nap-basket'));
+  render();
+});
 
-mountRoomCare(device, feedback, actor, giveCare);
+const roomCare = mountRoomCare(device, feedback, actor, giveCare);
 document.querySelectorAll('[data-dialog]').forEach((button) => {
   button.onclick = () => openDialog(button.dataset.dialog);
 });
@@ -433,17 +488,16 @@ $('camera').onclick = () => takePhoto();
 floatButton.setAttribute('aria-label', 'Abrir ventana flotante');
 floatButton.onclick = openFloat;
 $('restore').onclick = $('return-window').onclick = () => floatingWindow?.close();
-$('sound').onclick = async () => {
-  let playing = false;
-  try {
-    playing = await toggleMusic();
-  } catch {
-    message('La música no está disponible en este navegador.');
-  }
-  $('sound').setAttribute('aria-pressed', String(playing));
-  $('sound').setAttribute('aria-label', playing ? 'Pausar música' : 'Activar música');
-  $('sound').firstElementChild.innerHTML = icon(playing ? 'sound' : 'muted');
-};
+musicButtons.forEach((button) => {
+  button.onclick = async () => {
+    try {
+      musicPlaying = await toggleMusic();
+    } catch {
+      message('La música no está disponible en este navegador.');
+    }
+    updateMusicButtons();
+  };
+});
 
 function installed() { installButton.hidden = true; }
 installButton.setAttribute('aria-label', 'Instalar Nolan');

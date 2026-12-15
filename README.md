@@ -22,3 +22,7 @@ La vista previa se abre en http://127.0.0.1:4173. Para desplegar cambios en los 
 La imagen del cuarto se generó con ImageGen. El encargo fue crear un loft de artista al atardecer en pixel art de 16 bits, con ventanal, una alfombra para Nolan y un escritorio con consola portátil, tableta de dibujo, auriculares y cámara instantánea. Los [cuatro sprites](dist/assets/nolan.png) también se generaron con ImageGen, usando la foto de Nolan como referencia. El encargo fue conservar su pelaje naranja atigrado y blanco, la franja del hocico y los ojos verde avellana en cuatro edades, con la misma pose sentada en pixel art y fondo transparente. Los iconos y la música se dibujan o sintetizan en el código del juego.
 
 Los [fotogramas de movimiento](dist/assets/nolan-movimiento.png), también generados con ImageGen, mantienen las cuatro edades y las manchas de Nolan. El encargo incluyó dos pasos de perfil, un gesto de lamerse la pata y una pose sentada con los ojos cerrados para mimos y siestas.
+
+La [cestita y las cuatro poses de siesta](dist/assets/nolan-cestita.png) se generaron con ImageGen. El encargo fue conservar un mismo cesto de mimbre con cojín lila y mostrar a Nolan acurrucado en cada edad. La música de siesta se sintetiza en el navegador y respeta el control de silencio.
+
+La pelota conserva el impulso del gesto, rebota en el suelo y los bordes, y pierde velocidad hasta que Nolan puede alcanzarla. Las pruebas cubren la velocidad del lanzamiento, los rebotes y el frenado.

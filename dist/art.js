@@ -1,6 +1,8 @@
 const paths = {
   paw: '<path fill="currentColor" stroke="none" d="M7.5 13c1.4-1.6 2.8-3 4.5-3s3.2 1.4 4.5 3c1.6 1.9 3.4 3.7 2.5 5.2-.8 1.5-3 1.4-5.3.8-1.1-.3-2.2-.3-3.4 0-2.3.6-4.5.7-5.3-.8-.9-1.5.9-3.3 2.5-5.2Z"/><ellipse fill="currentColor" stroke="none" cx="4.7" cy="9.5" rx="2" ry="2.6" transform="rotate(-25 4.7 9.5)"/><ellipse fill="currentColor" stroke="none" cx="9.4" cy="6" rx="2.1" ry="2.7"/><ellipse fill="currentColor" stroke="none" cx="14.7" cy="6" rx="2.1" ry="2.7"/><ellipse fill="currentColor" stroke="none" cx="19.3" cy="9.5" rx="2" ry="2.6" transform="rotate(25 19.3 9.5)"/>',
-  brush: '<path d="M4 13h10a3 3 0 0 1 3 3v1H4a2 2 0 0 1-2-2v-.2A2 2 0 0 1 4 13Zm13 3 3.8-3.8a1.8 1.8 0 0 0-2.5-2.5l-3.5 3.5M5 17v3m3-3v3m3-3v3m3-3v3"/>',
+  hand: '<path fill="var(--hand-fill,#fff4fa)" d="M7.3 13.2 6 8.7c-.3-1 .9-1.6 1.5-.8L10 11V4.4c0-1.6 2.2-1.6 2.2 0V10 5.3c0-1.5 2.1-1.5 2.1 0V10 6.7c0-1.5 2-1.5 2 0v3.7-1.6c0-1.4 2-1.4 2 0v6.2c0 3.4-2 5.3-5.3 5.3-2.8 0-4.1-1.2-5.7-3l-2.5-3c-.9-1.1.4-2.4 1.5-1.8l1 .7Z"/>',
+  chicken: '<path d="M8.2 13.9c-1.1-1.7-.5-4.7 2-7.3 2.7-2.7 6.3-3.3 8.2-1.4 1.9 1.9 1.3 5.6-1.4 8.3-2.5 2.5-5.6 3.1-7.3 2l-2.1 2.1c.3.8 0 1.8-.6 2.4-.8.8-2.1.8-2.9 0-.5-.5-.7-1.1-.6-1.7-.6.1-1.2-.1-1.7-.6-.8-.8-.8-2.1 0-2.9.6-.6 1.5-.9 2.4-.6l2.1-2.1"/>',
+  kibble: '<path d="m3 13 4-2 3 4-3 3-4-1v-4Zm9-5 4-2 3 3-1 4h-5l-1-5Zm2 9 4-2 3 3-2 4-4-1-1-4Z"/>',
   ball: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 4.9C9 10 14 15 19.1 16.5M4.6 8.5c2.1-.1 4.1-1 5.4-3M19.4 15.5c-2.3.2-4.1 1-5.4 3.4"/>',
   fish: '<path d="M3 12c3.1-4.1 8.2-5.4 11.9-2.1L21 6.5v11l-6.1-3.4C11.2 17.4 6.1 16.1 3 12Z"/><circle cx="8" cy="11.5" r=".65" fill="currentColor"/>',
   lamp: '<path d="M7 4h10l3 10H4L7 4Zm5 10v6m-5 0h10m.5-6v3"/>',
@@ -26,73 +28,35 @@ export const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="curr
 
 const sprites = new Image();
 sprites.src = new URL('./assets/nolan.png', import.meta.url).href;
+const basket = new Image();
+basket.src = new URL('./assets/nolan-cestita.png', import.meta.url).href;
 const motion = new Image();
 motion.src = new URL('./assets/nolan-movimiento.png', import.meta.url).href;
-export const spritesReady = Promise.allSettled([sprites.decode(), motion.decode()]);
+export const spritesReady = Promise.allSettled([sprites.decode(), motion.decode(), basket.decode()]);
 const CELL = 144;
 const motionColumns = { 'step-a': 0, 'step-b': 1, groom: 2, closed: 3 };
 
-export function paintCat(canvas, stage, { pose = 'idle', facing = 1 } = {}) {
+function frame(canvas, image, column, row = 0, facing = 1) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const column = motionColumns[pose];
-  const animated = Number.isInteger(column) && motion.naturalWidth;
-  const image = animated ? motion : sprites;
   if (!image.naturalWidth) return;
-
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if (facing === -1) {
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(image, (animated ? column : stage) * CELL, animated ? stage * CELL : 0,
-    CELL, CELL, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, column * CELL, row * CELL, CELL, CELL, 0, 0, canvas.width, canvas.height);
   ctx.restore();
 }
 
-let audio;
-let musicTimer;
-let step = 0;
-const melody = [
-  72, 0, 76, 79, 74, 0, 76, 0, 71, 0, 74, 76, 72, 0, 69, 0,
-  72, 0, 76, 81, 79, 0, 76, 0, 74, 0, 71, 74, 72, 0, 0, 0
-];
-const chords = [48, 45, 50, 43];
-
-function note(midi, start, duration, level, wave = 'sine') {
-  if (!midi || !audio) return;
-  const tone = audio.createOscillator();
-  const volume = audio.createGain();
-  tone.type = wave;
-  tone.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-  volume.gain.setValueAtTime(.0001, start);
-  volume.gain.exponentialRampToValueAtTime(level, start + .035);
-  volume.gain.exponentialRampToValueAtTime(.0001, start + duration);
-  tone.connect(volume).connect(audio.destination);
-  tone.start(start);
-  tone.stop(start + duration);
+export function paintBasket(canvas) {
+  frame(canvas, basket, 0);
 }
 
-export async function toggleMusic() {
-  if (musicTimer) {
-    clearInterval(musicTimer);
-    musicTimer = undefined;
-    return false;
-  }
-  const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-  if (!Audio) return false;
-  audio ??= new Audio();
-  await audio.resume();
-  if (musicTimer) return true;
-  step = 0;
-  const tick = () => {
-    const time = audio.currentTime + .025;
-    note(melody[step], time, .45, .036, 'triangle');
-    if (step % 4 === 0) note(chords[Math.floor(step / 8)], time, .65, .025);
-    step = (step + 1) % melody.length;
-  };
-  tick();
-  musicTimer = setInterval(tick, 285);
-  return true;
+export function paintCat(canvas, stage, { pose = 'idle', facing = 1 } = {}) {
+  const column = motionColumns[pose];
+  if (pose === 'sleep' && basket.naturalWidth) frame(canvas, basket, stage + 1);
+  else if (Number.isInteger(column) && motion.naturalWidth) frame(canvas, motion, column, stage, facing);
+  else frame(canvas, sprites, stage, 0, facing);
 }

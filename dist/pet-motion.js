@@ -1,15 +1,20 @@
-import { paintCat, spritesReady } from './art.js?v=6';
+import { paintCat, spritesReady } from './art.js?v=8';
+
+export const basketSpot = { x: 25, bottom: 8 };
 
 const route = [
-  { x: 69, bottom: 9 }, { x: 34, bottom: 13 }, { x: 20, bottom: 4 },
+  { x: 69, bottom: 9 }, { x: 34, bottom: 13 }, { x: 17, bottom: 3 },
   { x: 45, bottom: 5 }, { x: 77, bottom: 9 }, { x: 51, bottom: 4 }
 ];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-export function mountPetMotion(room, wrap, canvas) {
+export function mountPetMotion(room, wrap, canvas, announceNap) {
   let stage = 0;
   let pose = 'idle';
   let facing = 1;
+  let paintedFacing = 1;
+  let nap;
+  let runTime = 0;
   let position = { x: 50, bottom: 3.4 };
   let held = false;
   let visit = 0;
@@ -19,12 +24,15 @@ export function mountPetMotion(room, wrap, canvas) {
 
   const view = () => room.ownerDocument.defaultView;
   const reduced = () => view().matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const draw = () => paintCat(canvas, stage, { pose, facing });
+  const draw = () => {
+    paintCat(canvas, stage, { pose, facing });
+    paintedFacing = facing;
+  };
   void spritesReady.then(draw);
 
   function show(next, motion) {
     wrap.dataset.motion = motion;
-    if (pose === next) return;
+    if (pose === next && facing === paintedFacing) return;
     pose = next;
     draw();
   }
@@ -84,7 +92,7 @@ export function mountPetMotion(room, wrap, canvas) {
   }
 
   function schedule(delay = 4900) {
-    if (held || reduced()) return;
+    if (held || nap || reduced()) return;
     later(delay, () => {
       if (room.ownerDocument.hidden) {
         schedule(2300);
@@ -116,6 +124,7 @@ export function mountPetMotion(room, wrap, canvas) {
 
   function hold() {
     held = true;
+    wake();
     idle();
   }
 
@@ -124,39 +133,84 @@ export function mountPetMotion(room, wrap, canvas) {
     idle();
   }
 
-  function chase(point) {
-    if (reduced()) return;
-    clearPlan();
-    const origin = position;
+  function followBall(point, seconds) {
     const scene = room.getBoundingClientRect();
-    const sprite = wrap.getBoundingClientRect();
-    const footOffset = 11 * sprite.height / scene.height;
-    const catchAt = { x: clamp(point.x, 16, 84), bottom: clamp(100 - point.y - footOffset, 2, 20) };
-    walk(catchAt, 350, () => {
-      show('closed', 'alert');
-      later(75, () => walk(origin, 350, () => idle()));
-    });
+    const footOffset = 11 * wrap.getBoundingClientRect().height / scene.height;
+    const goal = { x: clamp(point.x, 11, 89), bottom: clamp(100 - point.y - footOffset, 2, 27) };
+    const dx = goal.x - position.x;
+    const dy = goal.bottom - position.bottom;
+    const distance = Math.hypot(dx, dy * 1.25);
+    if (distance < 3) {
+      facing = 1;
+      show('idle', 'alert');
+      return true;
+    }
+    const ratio = Math.min(1, seconds * 91 / distance);
+    place({ x: position.x + dx * ratio, bottom: position.bottom + dy * ratio });
+    if (Math.abs(dx) > 1) facing = dx < 0 ? -1 : 1;
+    runTime += seconds;
+    const stride = Math.floor(runTime / .105) % 2 ? 'step-b' : 'step-a';
+    show(reduced() ? 'idle' : stride, 'walking');
+    return distance < 7;
+  }
+
+  function wake() {
+    if (!nap) return false;
+    nap = undefined;
+    announceNap('awake');
+    idle();
+    return true;
+  }
+
+  function settleNap() {
+    place(basketSpot);
+    facing = 1;
+    nap = { until: Date.now() + 22_000 };
+    announceNap('asleep');
+    show('sleep', 'dreaming');
+    later(22_000, wake);
+  }
+
+  function startNap() {
+    clearPlan();
+    nap = { until: 0 };
+    announceNap('settling');
+    const duration = clamp(Math.abs(position.x - basketSpot.x) * 23, 390, 1420);
+    if (reduced()) settleNap();
+    else walk(basketSpot, duration, settleNap);
+  }
+
+  function reconnect() {
+    clearPlan();
+    if (nap?.until) later(Math.max(0, nap.until - Date.now()), wake);
+    else if (nap) startNap();
+    else idle(2600);
   }
 
   function react(key) {
+    if (key === 'rest') {
+      startNap();
+      return;
+    }
     clearPlan();
     facing = 1;
     const reactions = {
       food: [['groom', 'eating', 370], ['closed', 'eating', 260], ['groom', 'eating', 440]],
       love: [['closed', 'purring', 1400]],
-      play: [['closed', 'happy', 1100]],
-      rest: [['closed', 'dozing', 4300]]
+      play: [['closed', 'happy', 1100]]
     };
     sequence(reactions[key], idle);
   }
 
-  function previewBrush() {
-    if (held) show('closed', 'purring');
+  function previewPetting(direction) {
+    if (!held) return;
+    wrap.style.setProperty('--pet-lean', `${clamp(direction * 1.24, -10, 10)}deg`);
+    show('closed', 'purring');
   }
 
   idle(3200);
   return {
-    hold, resume, chase, react, previewBrush, reconnect: () => idle(2600),
+    hold, resume, followBall, react, previewPetting, wake, reconnect,
     setStage(next) {
       if (stage === next) return;
       stage = next;
