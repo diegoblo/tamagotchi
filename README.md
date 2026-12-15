@@ -1,0 +1,22 @@
+# Nolan de bolsillo
+
+Una mascota de escritorio para Tania. Nolan pasa por cuatro etapas al completar 0, 7, 14 y 21 días de cuidados. Para completar un día hay que hacer dos cuidados distintos. Los días pueden ser no consecutivos.
+
+En Chrome o Edge de escritorio, **Ventana flotante** abre un panel cuadrado e interactivo mediante Document Picture-in-Picture. La ventana principal debe permanecer abierta. También se puede instalar la PWA y anclar la ventana en Windows con **Win + Ctrl + T** si está habilitada la función Siempre visible de PowerToys.
+
+La partida, las Polaroids, el récord del arcade y el último dibujo se guardan en el almacenamiento local de la aplicación. La PWA funciona sin conexión después de cargar y guardar sus archivos la primera vez. Las Polaroids y el dibujo se pueden descargar en PNG.
+
+## Desarrollo
+
+Se sirve `dist/` directamente y no hay dependencias de compilación. Para una vista previa local con Python 3 y para ejecutar las pruebas con Node.js:
+
+```sh
+npm start
+npm test
+```
+
+La vista previa se abre en http://127.0.0.1:4173. Para desplegar cambios en los archivos de la PWA, actualiza el nombre de la caché en `dist/sw.js`. Los datos guardados se conservan entre versiones dentro del mismo origen.
+
+## Arte
+
+La imagen del cuarto se generó con ImageGen. El encargo fue crear un loft de artista al atardecer en pixel art de 16 bits, con ventanal, una alfombra para Nolan y un escritorio con consola portátil, tableta de dibujo, auriculares y cámara instantánea. Los [cuatro sprites](dist/assets/nolan.png) también se generaron con ImageGen, usando la foto de Nolan como referencia. El encargo fue conservar su pelaje naranja atigrado y blanco, la franja del hocico y los ojos verde avellana en cuatro edades, con la misma pose sentada en pixel art y fondo transparente. Los iconos y la música se dibujan o sintetizan en el código del juego.
