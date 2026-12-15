@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { care, dayKey, meter, newGame, progress, readSave } from './dist/game.js';
+import { care, dayKey, growthMood, meter, newGame, progress, readSave } from './dist/game.js';
 
 const date = (offset) => new Date(2026, 11, 15 + offset, 13);
 
@@ -34,4 +34,15 @@ test('stale or invalid saves cannot inflate a date or break the game', () => {
   assert.deepEqual(progress(saved, date(0)), { total: 0, stage: 0, today: ['rest'] });
   assert.equal(progress(saved, date(2)).total, 1);
   assert.equal(progress(readSave('{bad')).stage, 0);
+});
+
+test('growth feedback responds to care and pauses without revealing dates', () => {
+  let game = newGame(date(0).getTime());
+  assert.equal(growthMood(game, date(0)), 'settling');
+  game = care(game, 'food', date(0));
+  assert.equal(growthMood(game, date(0)), 'together');
+  game = care(game, 'rest', date(0));
+  assert.equal(growthMood(game, date(0)), 'thriving');
+  assert.equal(growthMood(game, date(1)), 'thriving');
+  assert.equal(growthMood(game, date(5)), 'returning');
 });

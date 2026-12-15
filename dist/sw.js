@@ -1,6 +1,7 @@
-const CACHE = 'nolan-pocket-4';
+const CACHE = 'nolan-pocket-5';
 const ASSETS = [
-  './', './index.html', './styles.css', './app.js', './game.js', './art.js',
+  './', './index.html', './styles.css?v=5', './app.js?v=5', './game.js?v=5', './art.js?v=5',
+  './room-care.js?v=5',
   './manifest.webmanifest', './assets/cuarto.jpg', './assets/nolan.png', './assets/icon-192.png',
   './assets/icon-512.png', './assets/icon-maskable.png'
 ];

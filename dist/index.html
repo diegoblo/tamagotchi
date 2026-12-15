@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=5">
+  <script type="module" src="./app.js?v=5"></script>
 </head>
 <body>
   <header class="topbar">
@@ -49,24 +49,30 @@
               <img src="./assets/cuarto.jpg" class="backdrop" id="backdrop" alt="" draggable="false">
               <div id="room-shade" class="room-shade"></div>
               <span class="room-clock"><span data-icon="moon"></span> <span id="clock">En casa</span></span>
-              <div class="pet-wrap">
+              <div class="pet-wrap" id="pet-wrap">
                 <div class="pet-shadow"></div>
                 <canvas width="96" height="96" id="pet" aria-label="Nolan, gato bebé" role="img"></canvas>
                 <span id="pet-effect" aria-hidden="true"></span>
+              </div>
+              <div id="care-scene" class="care-scene" hidden>
+                <button id="care-target" class="care-target" type="button" aria-describedby="pet-message"></button>
+                <span id="care-pointer" class="care-pointer" aria-hidden="true" hidden></span>
+                <span id="care-prop" class="care-prop" aria-hidden="true" hidden></span>
               </div>
               <button id="camera" class="camera" type="button" title="Hacer una Polaroid" aria-label="Hacer una Polaroid"><span data-icon="camera"></span></button>
             </div>
             <div class="console-foot">
               <span class="pet-message" id="pet-message" role="status" aria-live="polite">Nolan se despereza. ¡Hola, Tania!</span>
               <span class="speaker" aria-hidden="true"></span>
+              <button id="cancel-care" class="icon-button cancel-care" type="button" aria-label="Salir del cuidado" hidden><span data-icon="close"></span></button>
             </div>
           </div>
 
           <div class="care-actions" aria-label="Acciones de cuidado">
-            <button type="button" data-care="food" class="care food"><span class="action-icon" data-icon="bowl"></span>Comer</button>
-            <button type="button" data-care="play" class="care play"><span class="action-icon" data-icon="game"></span>Jugar</button>
-            <button type="button" data-care="love" class="care love"><span class="action-icon" data-icon="heart"></span>Mimos</button>
-            <button type="button" data-care="rest" class="care rest"><span class="action-icon" data-icon="moon"></span>Siesta</button>
+            <button type="button" data-care="food" aria-pressed="false" class="care food"><span class="action-icon" data-icon="bowl"></span>Comer</button>
+            <button type="button" data-care="play" aria-pressed="false" class="care play"><span class="action-icon" data-icon="game"></span>Jugar</button>
+            <button type="button" data-care="love" aria-pressed="false" class="care love"><span class="action-icon" data-icon="brush"></span>Mimos</button>
+            <button type="button" data-care="rest" aria-pressed="false" class="care rest"><span class="action-icon" data-icon="moon"></span>Siesta</button>
           </div>
           <div class="floating-meters" id="floating-meters" aria-label="Estado de Nolan"></div>
         </section>
@@ -90,12 +96,11 @@
         <section class="panel status-panel" aria-labelledby="status-title">
           <h2 id="status-title"><span data-icon="heart"></span> ¿Cómo está Nolan?</h2>
           <div id="meters" class="meters"></div>
-          <div class="daily" id="daily">Hoy · 0 de 2 cuidados distintos</div>
         </section>
-        <section class="panel growth-panel" aria-labelledby="growth-title">
-          <div class="panel-title"><h2 id="growth-title"><span data-icon="sprout"></span> Está creciendo</h2><span id="growth-count" class="count">0 / 21 días</span></div>
-          <ol id="stages" class="stages"></ol>
-          <p id="growth-hint" class="hint">Dos cuidados distintos hacen que el día cuente.</p>
+        <section class="panel growth-panel" aria-label="Crecimiento de Nolan">
+          <span class="growth-icon" data-icon="sprout"></span>
+          <div id="growth-status"><h2 id="growth-title">Acomodándose</h2>
+            <p id="growth-hint">Sus primeros cuidados le ayudan a crecer.</p></div>
         </section>
         <section class="panel album-panel">
           <button type="button" class="album-trigger" data-dialog="album">

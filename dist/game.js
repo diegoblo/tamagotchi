@@ -71,6 +71,16 @@ export function progress(state, date = new Date()) {
   return { total, stage, today: state.days[todayKey] ?? [] };
 }
 
+export function growthMood(state, date = new Date()) {
+  const { stage, total, today } = progress(state, date);
+  if (stage === stages.length - 1) return 'adult';
+  const yesterday = new Date(date);
+  yesterday.setDate(date.getDate() - 1);
+  if (today.length >= 2 || state.days[dayKey(yesterday)]?.length >= 2) return 'thriving';
+  if (today.length) return 'together';
+  return total ? 'returning' : 'settling';
+}
+
 export function care(state, key, date = new Date()) {
   if (!keys.includes(key)) return state;
   const today = dayKey(date);

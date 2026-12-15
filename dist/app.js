@@ -1,5 +1,6 @@
-import { SAVE_KEY, TARGET, care, meter, needs, progress, readSave, stages } from './game.js';
-import { icon, paintCat, spritesReady, toggleMusic } from './art.js';
+import { SAVE_KEY, care, growthMood, meter, needs, progress, readSave, stages } from './game.js?v=5';
+import { icon, paintCat, spritesReady, toggleMusic } from './art.js?v=5';
+import { mountRoomCare } from './room-care.js?v=5';
 
 let floatingWindow;
 const $ = (id) => document.getElementById(id) ?? floatingWindow?.document.getElementById(id);
@@ -17,11 +18,17 @@ const floatButton = $('float');
 const dateFormat = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
 const clockFormat = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' });
 const arcadeKeys = Object.keys(needs);
+const growthLabels = {
+  settling: ['Acomodándose', 'Sus primeros cuidados le ayudan a crecer.'],
+  together: ['Cogiendo confianza', 'Le sienta bien pasar un rato contigo.'],
+  thriving: ['Creciendo bien', 'Los cuidados de Tania le están sentando genial.'],
+  returning: ['Le apetece compañía', 'Nolan tiene ganas de volver a pasar un rato contigo.'],
+  adult: ['Ya es adulto', 'Sigue disfrutando de vuestros ratitos juntos.']
+};
 
 let state = readSave();
 let storageAvailable = true;
 let installPrompt;
-let lastAction = 0;
 let arcadeSession = 0;
 
 try {
@@ -47,10 +54,11 @@ function fillIcons(root) {
 }
 
 function render() {
-  const { stage, total, today } = progress(state);
+  const { stage, today } = progress(state);
   const title = stages[stage].title;
   $('save-state').textContent = storageAvailable ? 'Partida local' : 'Guardado no disponible';
   badge.textContent = title;
+  room.dataset.stage = String(stage);
   pet.setAttribute('aria-label', `Nolan, gato ${title.toLowerCase()}`);
   paintCat(pet, stage);
   $('clock').textContent = clockFormat.format(new Date());
@@ -62,26 +70,17 @@ function render() {
     $(`value-${key}`).textContent = `${value}%`;
     const action = device.querySelector(`[data-care="${key}"]`);
     action.classList.toggle('cared-today', today.includes(key));
-    action.title = today.includes(key) ? 'Cuidado hecho hoy. Puedes repetirlo.' : 'Cuenta como cuidado de hoy';
+    action.title = today.includes(key) ? 'Cuidado hecho hoy. Puedes repetirlo.' : 'Elegir este cuidado';
     action.setAttribute('aria-label', `${action.textContent.trim()}${today.includes(key) ? ', cuidado hecho hoy' : ''}`);
   }
-  const done = today.length >= 2;
-  const daily = $('daily');
-  daily.textContent = done ? '✓ Día de cuidados completado' : `Hoy · ${today.length} de 2 cuidados distintos`;
-  daily.classList.toggle('done', done);
-
-  $('growth-count').textContent = `${total} / ${TARGET} días`;
-  $('stages').innerHTML = stages.map(({ title, day }, index) => {
-    const current = index === stage;
-    const symbol = current ? 'paw' : index < stage ? 'check' : 'lock';
-    const when = current ? 'Ahora' : day === 0 ? 'Inicio' : `Día ${day}`;
-    return `<li${current ? ' class="current" aria-current="step"' : ''}>
-      <span class="stage-dot">${icon(symbol)}</span><span>${title}</span><span class="stage-day">${when}</span>
-    </li>`;
-  }).join('');
-  $('growth-hint').textContent = stage === stages.length - 1
-    ? 'Nolan ya es adulto. Seguirá aquí contigo.'
-    : 'Dos cuidados distintos hacen que el día cuente.';
+  const growth = growthMood(state);
+  const [label, hint] = growthLabels[growth];
+  const growthPanel = $('growth-status').parentElement;
+  growthPanel.dataset.mood = growth;
+  if ($('growth-title').textContent !== label) {
+    $('growth-title').textContent = label;
+    $('growth-hint').textContent = hint;
+  }
   const count = state.photos.length;
   $('album-count').textContent = count ? `${count} ${count === 1 ? 'recuerdo' : 'recuerdos'}` : 'Guarda su primera foto';
 }
@@ -98,28 +97,30 @@ function message(text, symbol = '', animation = 'react') {
   pet.classList.add(animation);
 }
 
-function giveCare(key) {
-  if (Date.now() - lastAction < 240) return;
-  lastAction = Date.now();
-  const before = progress(state);
-  change((current) => care(current, key));
-  const after = progress(state);
-  const grown = after.stage > before.stage;
-  if (grown) takePhoto(false);
-  let text = needs[key].message;
-  if (grown) text = `¡Nolan ha crecido! Etapa: ${stages[after.stage].title}.`;
-  else if (after.total > before.total) text = '¡Ya cuenta el día de hoy! ♥';
-  message(text, grown ? '✦' : needs[key].effect, key === 'rest' ? 'resting' : 'react');
+function addPhoto(state, date) {
+  const time = date.getTime();
+  const id = globalThis.crypto?.randomUUID?.() ?? `${time}-${Math.random().toString(36).slice(2)}`;
+  const photo = { id, time, stage: progress(state, date).stage };
+  return { ...state, photos: [photo, ...state.photos].slice(0, 18) };
 }
 
-function takePhoto(announce = true) {
-  const time = Date.now();
-  const id = globalThis.crypto?.randomUUID?.() ?? `${time}-${Math.random().toString(36).slice(2)}`;
-  change((current) => ({
-    ...current,
-    photos: [{ id, time, stage: progress(current).stage }, ...current.photos].slice(0, 18)
-  }));
-  if (!announce) return;
+function giveCare(key) {
+  const date = new Date();
+  let effect = needs[key].effect;
+  let text = needs[key].message;
+  change((current) => {
+    const next = care(current, key, date);
+    const stage = progress(next, date).stage;
+    if (stage === progress(current, date).stage) return next;
+    text = `¡Mira, Nolan ha crecido! Ahora es ${stages[stage].title.toLowerCase()}.`;
+    effect = '✦';
+    return addPhoto(next, date);
+  });
+  message(text, effect, key === 'rest' ? 'resting' : 'react');
+}
+
+function takePhoto() {
+  change((current) => addPhoto(current, new Date()));
   message('¡Clic! Una Polaroid para tu álbum.', '✧');
   room.classList.add('flash');
 }
@@ -382,7 +383,7 @@ async function openFloat() {
   floatingDocument.title = 'Nolan de bolsillo';
   const style = floatingDocument.createElement('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./styles.css', document.baseURI).href;
+  style.href = document.querySelector('link[rel=stylesheet]').href;
   floatingDocument.head.append(style);
   floatingDocument.body.className = 'pip-body';
   // Paths must keep the original origin when the node moves to about:blank.
@@ -415,9 +416,7 @@ fillIcons(document);
 render();
 void spritesReady.then(render);
 
-document.querySelectorAll('[data-care]').forEach((button) => {
-  button.onclick = () => giveCare(button.dataset.care);
-});
+mountRoomCare(device, feedback, giveCare);
 document.querySelectorAll('[data-dialog]').forEach((button) => {
   button.onclick = () => openDialog(button.dataset.dialog);
 });
