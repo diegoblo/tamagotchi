@@ -1,8 +1,11 @@
-import { SAVE_KEY, care, growthMood, meter, needs, progress, readSave, stages } from './game.js?v=8';
-import { icon, paintBasket, paintCat, spritesReady } from './art.js?v=8';
-import { setMusicMood, toggleMusic } from './music.js?v=8';
-import { mountRoomCare } from './room-care.js?v=8';
-import { basketSpot, mountPetMotion } from './pet-motion.js?v=8';
+import { care, growthMood, mergeSaves, meter, needs, progress, readSave, stages } from './game.js?v=9';
+import { icon, paintBasket, paintCat, spritesReady } from './art.js?v=9';
+import { setMusicMood, toggleMusic } from './music.js?v=9';
+import { mountRoomCare } from './room-care.js?v=9';
+import { basketSpot, mountPetMotion } from './pet-motion.js?v=9';
+import { mountCloud } from './cloud.js?v=9';
+import { roomFrame, roomTime } from './lighting.js?v=9';
+import { mountFlight } from './flight.js?v=9';
 
 let floatingWindow;
 const $ = (id) => document.getElementById(id) ?? floatingWindow?.document.getElementById(id);
@@ -19,7 +22,6 @@ const dialogContent = $('dialog-content');
 const installButton = $('install');
 const floatButton = $('float');
 const dateFormat = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
-const clockFormat = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' });
 const arcadeKeys = Object.keys(needs);
 const growthLabels = {
   settling: ['Acomodándose', 'Sus primeros cuidados le ayudan a crecer.'],
@@ -33,26 +35,50 @@ let state = readSave();
 let storageAvailable = true;
 let installPrompt;
 let arcadeSession = 0;
+let stopArcade;
+let syncStatus = 'Partida local';
 let musicPlaying = false;
 let dreaming = false;
 const musicButtons = [$('sound'), $('floating-sound')];
 
-try {
-  state = readSave(localStorage.getItem(SAVE_KEY));
-  if (!localStorage.getItem(SAVE_KEY)) localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-} catch {
-  storageAvailable = false;
+function getLocal(key, optional = false) {
+  if (!key) return state;
+  try {
+    const saved = localStorage.getItem(key);
+    return saved || !optional ? readSave(saved) : undefined;
+  } catch {
+    storageAvailable = false;
+    return optional ? undefined : readSave();
+  }
 }
 
-function change(update) {
+function persist(next) {
+  state = next;
   try {
-    if (storageAvailable) state = readSave(localStorage.getItem(SAVE_KEY));
-    state = update(state);
-    if (storageAvailable) localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    const serialized = JSON.stringify(state);
+    const key = cloud.key();
+    if (localStorage.getItem(key) !== serialized) localStorage.setItem(key, serialized);
+    storageAvailable = true;
   } catch {
     storageAvailable = false;
   }
   render();
+}
+
+const cloud = mountCloud({
+  getLocal, adopt: persist,
+  describe(text) {
+    syncStatus = text;
+    render();
+  }
+});
+state = getLocal(cloud.key());
+if (cloud.code()) syncStatus = 'Conectando…';
+
+function change(update) {
+  const saved = getLocal(cloud.key(), true);
+  persist(update(saved ? mergeSaves(state, saved) : state));
+  cloud.queue();
 }
 
 function fillIcons(root) {
@@ -62,12 +88,19 @@ function fillIcons(root) {
 function render() {
   const { stage, today } = progress(state);
   const title = stages[stage].title;
-  $('save-state').textContent = storageAvailable ? 'Partida local' : 'Guardado no disponible';
+  $('save-state').textContent = cloud.code() || storageAvailable ? syncStatus : 'Guardado no disponible';
   badge.textContent = title;
   room.dataset.stage = String(stage);
   pet.setAttribute('aria-label', `Nolan, gato ${title.toLowerCase()}`);
   actor.setStage(stage);
-  $('clock').textContent = clockFormat.format(new Date());
+  const light = roomTime();
+  $('clock').textContent = light.time;
+  $('room-clock').setAttribute('aria-label', `Hora local ${light.time}. ${light.label}.`);
+  if (room.dataset.phase !== light.phase) {
+    room.dataset.phase = light.phase;
+    backdrop.src = roomFrame(light.phase).src;
+    $('clock-icon').innerHTML = icon(light.icon);
+  }
 
   for (const [key, need] of Object.entries(needs)) {
     const value = meter(state, key);
@@ -109,7 +142,7 @@ function message(text, symbol = '') {
 function addPhoto(state, date, look) {
   const time = date.getTime();
   const id = globalThis.crypto?.randomUUID?.() ?? `${time}-${Math.random().toString(36).slice(2)}`;
-  const photo = { id, time, stage: progress(state, date).stage, look };
+  const photo = { id, time, stage: progress(state, date).stage, look, light: roomTime(date).phase };
   return { ...state, photos: [photo, ...state.photos].slice(0, 18) };
 }
 
@@ -174,8 +207,9 @@ function drawPhoto(canvas, photo, print = false) {
   const edge = print ? 26 : 0;
   const w = canvas.width - 2 * edge;
   const h = Math.round(w * 2 / 3);
-  if (backdrop.complete && backdrop.naturalWidth) {
-    context.drawImage(backdrop, edge, edge, w, h);
+  const background = roomFrame(photo.light);
+  if (background.complete && background.naturalWidth) {
+    context.drawImage(background, edge, edge, w, h);
   } else {
     context.fillStyle = '#b890cc';
     context.fillRect(edge, edge, w, h);
@@ -230,10 +264,10 @@ function showAlbum() {
       <button class="icon-button" title="Descargar Polaroid" aria-label="Descargar Polaroid">${icon('download')}</button></figcaption>`;
     const preview = card.querySelector('canvas');
     preview.setAttribute('aria-label', `Polaroid de Nolan, etapa ${stages[photo.stage].title}`);
-    void spritesReady.then(() => drawPhoto(preview, photo));
+    void Promise.allSettled([spritesReady, roomFrame(photo.light).decode()]).then(() => drawPhoto(preview, photo));
     grid.append(card);
     card.querySelector('button').onclick = async () => {
-      await spritesReady;
+      await Promise.allSettled([spritesReady, roomFrame(photo.light).decode()]);
       const print = document.createElement('canvas');
       print.width = 600;
       print.height = 476;
@@ -317,29 +351,64 @@ function showDrawing() {
   sketch.onpointerup = sketch.onpointercancel = sketch.onlostpointercapture = (event) => {
     if (active !== event.pointerId) return;
     active = undefined;
-    change((current) => ({ ...current, drawing: sketch.toDataURL() }));
+    change((current) => ({ ...current, drawing: sketch.toDataURL(), drawingUpdated: Date.now() }));
     status.textContent = storageAvailable ? 'Guardado' : 'Solo en esta sesión';
   };
   dialogContent.querySelector('[data-clear]').onclick = () => {
     changed = true;
     context.clearRect(0, 0, sketch.width, sketch.height);
-    change((current) => ({ ...current, drawing: '' }));
+    change((current) => ({ ...current, drawing: '', drawingUpdated: Date.now() }));
     status.textContent = 'Lienzo limpio';
   };
   dialogContent.querySelector('[data-export]').onclick = () => download(sketch.toDataURL(), 'dibujo-de-tania.png');
 }
 
 function showArcade() {
-  $('dialog-title').textContent = 'Arcade · Sigue la huella';
-  dialogContent.innerHTML = `<p>Mira qué teclas se iluminan y repite la secuencia.</p>
+  $('dialog-title').textContent = 'Arcade';
+  dialogContent.innerHTML = `
+    <div class="arcade-tabs" aria-label="Juegos del arcade">
+      <button class="button" type="button" data-game="memory" aria-pressed="false">Sigue la huella</button>
+      <button class="button" type="button" data-game="flight" aria-pressed="true">Entre nubes</button>
+    </div>
+    <div class="handheld">
+      <div class="handheld-grip left" aria-hidden="true"><i></i><b></b></div>
+      <div class="handheld-screen"></div>
+      <div class="handheld-grip right"><button type="button" data-handheld-jump aria-label="Saltar" hidden>A</button><i aria-hidden="true"></i><b aria-hidden="true"></b></div>
+    </div>`;
+  const screen = dialogContent.querySelector('.handheld-screen');
+  const jumpButton = dialogContent.querySelector('[data-handheld-jump]');
+  const switches = [...dialogContent.querySelectorAll('[data-game]')];
+
+  function select(game) {
+    stopArcade?.();
+    stopArcade = undefined;
+    arcadeSession += 1;
+    jumpButton.hidden = game !== 'flight';
+    switches.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.game === game)));
+    if (game === 'memory') {
+      showMemory(screen);
+    } else {
+      stopArcade = mountFlight(screen, progress(state).stage, state.flightBest, (score) => {
+        if (score > 0) giveCare('play');
+        if (score > state.flightBest) change((current) => ({ ...current, flightBest: Math.max(current.flightBest, score) }));
+      });
+    }
+  }
+
+  switches.forEach((button) => { button.onclick = () => select(button.dataset.game); });
+  select('flight');
+}
+
+function showMemory(screen) {
+  screen.innerHTML = `<div class="flight-info"><strong>Sigue la huella</strong></div><p class="arcade-help">Repite la secuencia de luces.</p>
     <p data-game-status role="status">Tu récord: ${state.arcadeBest}</p>
     <div class="arcade-grid">${arcadeKeys.map((key) => (
       `<button class="arcade-pad ${key}" aria-label="${needs[key].label}" type="button" disabled>${icon(needs[key].icon)}</button>`
     )).join('')}</div>
     <div class="dialog-actions"><button class="button primary" type="button" data-start>Empezar partida</button></div>`;
-  const start = dialogContent.querySelector('[data-start]');
-  const status = dialogContent.querySelector('[data-game-status]');
-  const pads = [...dialogContent.querySelectorAll('.arcade-pad')];
+  const start = screen.querySelector('[data-start]');
+  const status = screen.querySelector('[data-game-status]');
+  const pads = [...screen.querySelectorAll('.arcade-pad')];
   let sequence = [];
   let input = 0;
 
@@ -392,6 +461,72 @@ function showArcade() {
   });
 }
 
+function showAccount() {
+  $('dialog-title').textContent = 'Tu partida en la nube';
+  const code = cloud.code();
+  if (code) {
+    dialogContent.innerHTML = `
+      <p>En el otro dispositivo, abre el juego, entra en <strong>Cuenta</strong> y pega tu código.</p>
+      <label class="account-field">Tu código de acceso<input id="device-code" type="text" readonly></label>
+      <div class="dialog-actions">
+        <button class="button primary" type="button" data-copy-code>Copiar código</button>
+        <button class="button" type="button" data-save-now>Sincronizar ahora</button>
+        <button class="button" type="button" data-sign-out>Cerrar sesión</button>
+      </div>
+      <p id="account-status" role="status"></p>`;
+    $('device-code').value = code;
+    $('account-status').textContent = syncStatus;
+    dialogContent.querySelector('[data-copy-code]').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(code);
+        if ($('account-status')) $('account-status').textContent = 'Código copiado.';
+      } catch {
+        $('device-code')?.select();
+      }
+    };
+    dialogContent.querySelector('[data-save-now]').onclick = async () => {
+      if ($('account-status')) $('account-status').textContent = 'Sincronizando…';
+      await cloud.sync();
+      if ($('account-status')) $('account-status').textContent = syncStatus;
+    };
+    dialogContent.querySelector('[data-sign-out]').onclick = () => {
+      cloud.disconnect();
+      showAccount();
+    };
+    return;
+  }
+
+  dialogContent.innerHTML = `
+    <p>Si ya cuidas a Nolan en este dispositivo, crea aquí el código para llevarte tu partida al iPad.</p>
+    <button class="button primary" type="button" data-create-code>Crear código con esta partida</button>
+    <form class="account-form">
+      <label class="account-field">Ya tengo un código<input name="code" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" required></label>
+      <button class="button" type="submit">Entrar</button>
+    </form>
+    <p data-account-message role="status"></p>`;
+  const create = dialogContent.querySelector('[data-create-code]');
+  const signIn = dialogContent.querySelector('form');
+  const status = dialogContent.querySelector('[data-account-message]');
+  const submit = signIn.querySelector('button');
+  async function connect(token) {
+    create.disabled = submit.disabled = true;
+    status.textContent = 'Conectando…';
+    try {
+      await cloud.connect(token);
+      if (dialog.open && dialogContent.contains(status)) showAccount();
+    } catch (error) {
+      status.textContent = error.message || 'No se pudo conectar.';
+    } finally {
+      create.disabled = submit.disabled = false;
+    }
+  }
+  create.onclick = () => void connect();
+  signIn.onsubmit = (event) => {
+    event.preventDefault();
+    void connect(new FormData(signIn).get('code'));
+  };
+}
+
 function showHelp(kind) {
   if (kind === 'float-help') {
     $('dialog-title').textContent = 'Ventana flotante';
@@ -405,11 +540,14 @@ function showHelp(kind) {
   dialogContent.innerHTML = `<p>En Chrome o Microsoft Edge, abre el juego y usa el botón de instalación de la barra de direcciones
     o la opción <strong>Instalar esta página como aplicación</strong> en el menú.</p>
     <p>En Safari para iPad, toca <strong>Compartir</strong> y después <strong>Añadir a pantalla de inicio</strong>.</p>
-    <p>Tu partida se guarda en el navegador o aplicación que uses en este dispositivo.</p>`;
+    <p>Puedes llevarte la partida a otro dispositivo desde <strong>Cuenta</strong>.</p>`;
 }
 
 function openDialog(kind) {
-  const handlers = { album: showAlbum, drawing: showDrawing, arcade: showArcade };
+  stopArcade?.();
+  stopArcade = undefined;
+  arcadeSession += 1;
+  const handlers = { album: showAlbum, drawing: showDrawing, arcade: showArcade, account: showAccount };
   if (handlers[kind]) handlers[kind]();
   else showHelp(kind);
   dialog.setAttribute('aria-labelledby', 'dialog-title');
@@ -439,8 +577,6 @@ async function openFloat() {
   style.href = document.querySelector('link[rel=stylesheet]').href;
   floatingDocument.head.append(style);
   floatingDocument.body.className = 'pip-body';
-  // Paths must keep the original origin when the node moves to about:blank.
-  backdrop.src = new URL('./assets/cuarto.jpg', document.baseURI).href;
   floatingDocument.body.append(device);
   actor.reconnect();
   roomCare.reconnect();
@@ -481,7 +617,10 @@ document.querySelectorAll('[data-dialog]').forEach((button) => {
   button.onclick = () => openDialog(button.dataset.dialog);
 });
 dialog.addEventListener('close', () => {
+  if (dialog.open) return;
   arcadeSession += 1;
+  stopArcade?.();
+  stopArcade = undefined;
   dialogContent.replaceChildren();
 });
 $('camera').onclick = () => takePhoto();
@@ -523,14 +662,15 @@ installButton.onclick = async () => {
 };
 
 window.addEventListener('storage', (event) => {
-  if (event.key !== SAVE_KEY) return;
+  if (cloud.restoreAcrossTabs(event) || event.key !== cloud.key()) return;
   state = readSave(event.newValue);
   render();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) render();
 });
-setInterval(render, 30_000);
+setInterval(render, 15_000);
+void cloud.sync();
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {

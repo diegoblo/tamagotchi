@@ -380,3 +380,64 @@ dialog::backdrop { background: #21103280; }
   border-radius: 100px;
 }
 .arcade-pad > svg, .button > svg, .icon-button > svg { width: 1.15em; height: 1.15em; flex: none; vertical-align: middle; }
+
+.room[data-phase="day"] .room-clock { background: #593467ed; color: #fff3da; }
+.room[data-phase="dawn"] .backdrop { filter: brightness(1.09) saturate(.87) hue-rotate(-6deg); }
+.room[data-phase="night"] .room-clock { background: #2b204aed; color: #f1e2ff; }
+.room.sleeping[data-phase="dawn"] .backdrop { filter: brightness(.64) saturate(.72); }
+
+.account-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-top: 16px; }
+.account-field { display: grid; gap: 6px; color: var(--ink); font-size: .85rem; font-weight: 750; }
+.account-field input {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #d5bee9;
+  border-radius: 9px;
+  background: #fff9ff;
+  color: #3c235b;
+  font: 700 .88rem var(--mono);
+  text-transform: uppercase;
+}
+.account-field input:focus-visible { outline: 2px solid #8761c3; outline-offset: 2px; }
+
+.arcade-tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 11px; }
+.arcade-tabs [aria-pressed="true"] { border-color: #9f78ca; color: #47246e; background: #eddcfa; }
+.handheld {
+  --grip-left: #a583d2;
+  --grip-right: #e19aba;
+  display: grid;
+  grid-template-columns: minmax(25px, 42px) minmax(0, 1fr) minmax(25px, 42px);
+  border: 2px solid #43295a;
+  border-radius: 20px;
+  background: #392747;
+  min-height: 213px;
+  box-shadow: 0 4px 0 #36203e;
+  overflow: hidden;
+}
+.handheld-screen { margin: 7px 4px; background: #2d2141; color: #fff0ff; border: 1px solid #775985; border-radius: 7px; overflow: hidden; }
+.handheld-grip { position: relative; display: grid; justify-items: center; grid-template-rows: 54px 58px; gap: 3px; padding: 13px 0; color: #352247; }
+.handheld-grip.left { background: var(--grip-left); box-shadow: inset -3px 0 #805eb3; }
+.handheld-grip.right { background: var(--grip-right); box-shadow: inset 3px 0 #bd719a; }
+.handheld-grip i { width: 19px; height: 19px; align-self: center; background: #4a365c; border-radius: 50%; border: 2px solid #322041; box-shadow: inset 0 0 0 2px #745c88; }
+.handheld-grip b { width: 16px; height: 16px; align-self: center; background: #4a365c; border-radius: 3px; clip-path: polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%); }
+.handheld-grip button { position: absolute; top: 62px; display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid #321d4d; border-radius: 50%; color: #fff5ff; background: #513967; font: 800 .81rem var(--mono); box-shadow: 0 2px 0 #a35d83; }
+.handheld-grip button:not([hidden]) ~ b { display: none; }
+.flight-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; padding: 8px 8px 6px; font-size: .82rem; }
+.flight-info span { font: 700 .72rem var(--mono); color: #ebc8f7; }
+.flight-area { position: relative; display: block; width: 100%; padding: 0; border: 0; background: #302857; color: white; touch-action: manipulation; }
+.flight-area:focus-visible { outline-offset: -3px; }
+.flight-area canvas { display: block; width: 100%; aspect-ratio: 360 / 214; image-rendering: pixelated; }
+.flight-overlay { position: absolute; inset: auto 0 10%; width: max-content; max-width: 95%; margin-inline: auto; padding: 6px 9px; border: 1px solid #f3c9f3; border-radius: 6px; background: #312045eb; font: 700 .76rem var(--mono); }
+.dialog-wrap .arcade-help, .dialog-wrap .handheld-screen [data-game-status] { padding: 1px 8px; margin: 5px 0 7px; color: #efdcf8; font-size: .75rem; line-height: 1.35; }
+.handheld-screen .arcade-grid { padding: 0 7px; gap: 6px; }
+.handheld-screen .arcade-pad { height: 38px; border-radius: 7px; }
+.handheld-screen .dialog-actions { margin: 6px 7px 7px; }
+.handheld-screen .dialog-actions .button { min-height: 27px; padding: 3px 8px; font-size: .73rem; }
+@media (max-width: 390px) {
+  .handheld { grid-template-columns: 24px minmax(0, 1fr) 24px; }
+  .handheld-screen { margin-inline: 3px; }
+  .handheld-grip button { width: 22px; height: 24px; }
+  .tools .account { display: inline-flex; }
+}

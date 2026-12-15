@@ -2,6 +2,8 @@ let audio;
 let musicTimer;
 let bus;
 let mood = 'day';
+let purr;
+let purrBuffer;
 const tracks = {
   day: {
     interval: 285,
@@ -32,6 +34,32 @@ function note(midi, start, duration, level, wave = 'sine', attack = .035) {
   tone.stop(start + duration);
 }
 
+function startPurr() {
+  if (typeof audio.createBuffer !== 'function' || typeof audio.createBufferSource !== 'function') return;
+  if (!purrBuffer) {
+    const rate = audio.sampleRate;
+    purrBuffer = audio.createBuffer(1, rate * 4, rate);
+    const samples = purrBuffer.getChannelData(0);
+    let softness = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate;
+      softness += (Math.random() * 2 - 1 - softness) * .026;
+      const motor = Math.sin(2 * Math.PI * 27 * t) + .4 * Math.sin(2 * Math.PI * 54 * t);
+      const pulse = .38 + .62 * Math.sin(Math.PI * 26 * t) ** 2;
+      const envelope = .63 + .28 * Math.sin(2 * Math.PI * 1.75 * t);
+      const edge = Math.min(1, i / (rate * .045), (samples.length - i) / (rate * .045));
+      samples[i] = (motor * .25 + softness * .65) * pulse * envelope * edge;
+    }
+  }
+  purr = audio.createBufferSource();
+  purr.buffer = purrBuffer;
+  purr.loop = true;
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(.032, audio.currentTime);
+  purr.connect(gain).connect(bus);
+  purr.start();
+}
+
 function stopTrack() {
   clearInterval(musicTimer);
   musicTimer = undefined;
@@ -40,6 +68,8 @@ function stopTrack() {
   const time = audio.currentTime;
   fading.gain.cancelScheduledValues(time);
   fading.gain.setTargetAtTime(0, time, .15);
+  purr?.stop(time + .85);
+  purr = undefined;
   setTimeout(() => fading.disconnect(), 850);
   bus = undefined;
 }
@@ -51,6 +81,7 @@ function startTrack() {
   bus.gain.setValueAtTime(0, audio.currentTime);
   bus.gain.linearRampToValueAtTime(1, audio.currentTime + .42);
   bus.connect(audio.destination);
+  if (dreaming) startPurr();
   let step = 0;
   const tick = () => {
     const time = audio.currentTime + .025;

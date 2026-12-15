@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { care, dayKey, growthMood, meter, newGame, progress, readSave } from './dist/game.js';
+import { care, dayKey, growthMood, mergeSaves, meter, newGame, progress, readSave } from './dist/game.js';
+import { roomTime } from './dist/lighting.js';
 
 const date = (offset) => new Date(2026, 11, 15 + offset, 13);
 
@@ -55,4 +56,33 @@ test('old Polaroids and new Polaroids with a pose keep their saved data', () => 
   };
   const game = { ...newGame(time), photos: [posedPhoto, oldPhoto] };
   assert.deepEqual(readSave(JSON.stringify(game)).photos, [posedPhoto, oldPhoto]);
+});
+
+test('different devices merge care, photos and high scores without reviving an erased drawing', () => {
+  const local = {
+    ...care(newGame(date(0).getTime()), 'food', date(2)),
+    photos: [{ id: 'a', time: date(2).getTime(), stage: 0 }],
+    drawing: 'old', drawingUpdated: 80, arcadeBest: 3
+  };
+  const remote = {
+    ...care(newGame(date(1).getTime()), 'love', date(2)),
+    photos: [{ id: 'b', time: date(3).getTime(), stage: 0 }],
+    drawing: '', drawingUpdated: 90, flightBest: 7
+  };
+  const merged = mergeSaves(local, remote);
+  assert.deepEqual(mergeSaves(remote, local), merged);
+  assert.equal(merged.started, local.started);
+  assert.equal(progress(merged, date(2)).total, 1);
+  assert.deepEqual(merged.photos.map(({ id }) => id), ['b', 'a']);
+  assert.equal(merged.drawing, '');
+  assert.equal(merged.arcadeBest, 3);
+  assert.equal(merged.flightBest, 7);
+});
+
+test('the local 24-hour clock distinguishes late morning from late evening', () => {
+  const local = (hour, minute = 0) => new Date(2026, 11, 15, hour, minute);
+  assert.deepEqual([roomTime(local(11, 28)).time, roomTime(local(11, 28)).phase], ['11:28', 'day']);
+  assert.deepEqual([roomTime(local(23, 28)).time, roomTime(local(23, 28)).phase], ['23:28', 'night']);
+  assert.equal(roomTime(local(6)).phase, 'dawn');
+  assert.equal(roomTime(local(18)).phase, 'dusk');
 });

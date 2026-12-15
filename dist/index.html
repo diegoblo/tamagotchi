@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=8">
-  <script type="module" src="./app.js?v=8"></script>
+  <link rel="stylesheet" href="./styles.css?v=9">
+  <script type="module" src="./app.js?v=9"></script>
 </head>
 <body>
   <header class="topbar">
@@ -20,6 +20,7 @@
       <a class="brand" href="./"><span class="brand-icon" data-icon="paw"></span><span>Nolan <em>de bolsillo</em></span></a>
       <nav class="tools" aria-label="Controles de la aplicación">
         <button id="sound" class="icon-button" type="button" aria-label="Activar música" aria-pressed="false" title="Música"><span data-icon="muted"></span></button>
+        <button id="account" class="button account" type="button" data-dialog="account" aria-label="Cuenta y sincronización"><span data-icon="cloud"></span><span>Cuenta</span></button>
         <button id="install" class="button install" type="button"><span data-icon="download"></span><span>Instalar</span></button>
         <button id="float" class="button primary" type="button" aria-pressed="false"><span data-icon="pip"></span><span>Ventana flotante</span></button>
       </nav>
@@ -47,9 +48,9 @@
               <button id="return-window" type="button" class="icon-button mini-close" title="Volver a la ventana principal" aria-label="Volver a la ventana principal"><span data-icon="pip"></span></button>
             </div>
             <div class="room" id="room">
-              <img src="./assets/cuarto.jpg" class="backdrop" id="backdrop" alt="" draggable="false">
+              <img src="./assets/cuarto-dia.jpg" class="backdrop" id="backdrop" alt="" draggable="false">
               <div id="room-shade" class="room-shade"></div>
-              <span class="room-clock"><span data-icon="moon"></span> <span id="clock">En casa</span></span>
+              <span class="room-clock" id="room-clock"><span id="clock-icon" data-icon="sun"></span> <span id="clock">En casa</span></span>
               <canvas id="nap-basket" class="nap-basket" width="144" height="144" aria-hidden="true"></canvas>
               <div class="pet-wrap" id="pet-wrap">
                 <div class="pet-shadow"></div>

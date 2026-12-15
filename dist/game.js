@@ -36,7 +36,9 @@ export function newGame(now = Date.now()) {
     days: {},
     photos: [],
     drawing: '',
-    arcadeBest: 0
+    drawingUpdated: 0,
+    arcadeBest: 0,
+    flightBest: 0
   };
 }
 
@@ -56,11 +58,35 @@ export function readSave(serialized, now = Date.now()) {
     )).slice(0, 18) : [];
     const drawing = typeof data.drawing === 'string' && data.drawing.startsWith('data:image/png;base64,')
       ? data.drawing : '';
-    const arcadeBest = Number.isSafeInteger(data.arcadeBest) ? Math.max(0, data.arcadeBest) : 0;
-    return { ...newGame(data.started), lastCare, days, photos, drawing, arcadeBest };
+    const number = (value) => Number.isSafeInteger(value) ? Math.max(0, value) : 0;
+    return {
+      ...newGame(data.started), lastCare, days, photos, drawing,
+      drawingUpdated: number(data.drawingUpdated), arcadeBest: number(data.arcadeBest),
+      flightBest: number(data.flightBest)
+    };
   } catch {
     return newGame(now);
   }
+}
+
+export function mergeSaves(first, second) {
+  const started = Math.min(first.started, second.started);
+  const days = Object.fromEntries([...new Set([...Object.keys(first.days), ...Object.keys(second.days)])]
+    .sort().map((day) => [day, careSet([...(first.days[day] ?? []), ...(second.days[day] ?? [])]).sort()]));
+  const lastCare = Object.fromEntries(keys.map((key) => (
+    [key, Math.max(first.lastCare[key] ?? -Infinity, second.lastCare[key] ?? -Infinity)]
+  )).filter(([, value]) => Number.isFinite(value)));
+  const photos = [...new Map([...second.photos, ...first.photos].map((photo) => [photo.id, photo])).values()]
+    .sort((a, b) => b.time - a.time || a.id.localeCompare(b.id)).slice(0, 18);
+  const firstDrawing = first.drawingUpdated || (first.drawing ? 1 : 0);
+  const secondDrawing = second.drawingUpdated || (second.drawing ? 1 : 0);
+  const sketch = secondDrawing > firstDrawing ? second : first;
+  return {
+    ...newGame(started), lastCare, days, photos,
+    drawing: sketch.drawing, drawingUpdated: sketch.drawingUpdated,
+    arcadeBest: Math.max(first.arcadeBest, second.arcadeBest),
+    flightBest: Math.max(first.flightBest, second.flightBest)
+  };
 }
 
 export function progress(state, date = new Date()) {

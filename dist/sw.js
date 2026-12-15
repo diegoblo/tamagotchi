@@ -1,8 +1,8 @@
-const CACHE = 'nolan-pocket-8';
+const CACHE = 'nolan-pocket-9';
 const ASSETS = [
-  './', './index.html', './styles.css?v=8', './app.js?v=8', './game.js?v=8', './art.js?v=8',
-  './room-care.js?v=8', './pet-motion.js?v=8', './ball-physics.js?v=8', './music.js?v=8',
-  './manifest.webmanifest', './assets/cuarto.jpg', './assets/nolan.png', './assets/nolan-movimiento.png', './assets/nolan-cestita.png', './assets/icon-192.png',
+  './', './index.html', './styles.css?v=9', './app.js?v=9', './game.js?v=9', './art.js?v=9',
+  './room-care.js?v=9', './pet-motion.js?v=9', './ball-physics.js?v=9', './music.js?v=9', './cloud.js?v=9', './lighting.js?v=9', './flight.js?v=9',
+  './manifest.webmanifest', './assets/cuarto.jpg', './assets/cuarto-dia.jpg', './assets/cuarto-noche.jpg', './assets/nolan.png', './assets/nolan-movimiento.png', './assets/nolan-cestita.png', './assets/icon-192.png',
   './assets/icon-512.png', './assets/icon-maskable.png'
 ];
 const URLS = new Set(ASSETS.map((asset) => new URL(asset, self.registration.scope).href));
@@ -24,7 +24,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => (
       (await caches.open(CACHE)).match('./index.html')
