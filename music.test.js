@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setMusicMood, toggleMusic } from './dist/music.js';
+import { setMusicMood, toggleMusic } from './src/music.js';
 
 test('music crossfades every three minutes, switches for naps and stays muted', async (context) => {
   const tones = [];

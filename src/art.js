@@ -34,13 +34,13 @@ const paths = {
 export const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? ''}</svg>`;
 
 const sprites = new Image();
-sprites.src = new URL('./assets/nolan.png', import.meta.url).href;
+sprites.src = new URL('./assets/nolan.png', document.baseURI).href;
 const basket = new Image();
-basket.src = new URL('./assets/nolan-cestita.png', import.meta.url).href;
+basket.src = new URL('./assets/nolan-cestita.png', document.baseURI).href;
 const motion = new Image();
-motion.src = new URL('./assets/nolan-movimiento.png', import.meta.url).href;
+motion.src = new URL('./assets/nolan-movimiento.png', document.baseURI).href;
 const special = new Image();
-special.src = new URL('./assets/nolan-rascador.png', import.meta.url).href;
+special.src = new URL('./assets/nolan-rascador.png', document.baseURI).href;
 export const spritesReady = Promise.allSettled([sprites.decode(), motion.decode(), basket.decode(), special.decode()]);
 const CELL = 144;
 const motionColumns = { 'step-a': 0, 'step-b': 1, groom: 2, closed: 3 };

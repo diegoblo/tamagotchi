@@ -2,5 +2,8 @@
 .vercel/
 node_modules/
 *.log
-dist/server/
+dist/
+playwright-report/
+test-results/
 .local/
+artifacts/

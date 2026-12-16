@@ -1,0 +1,39 @@
+name: Autorizar producción
+run-name: "${{ github.event.label.name }} PR #${{ github.event.number }} · ${{ github.event.pull_request.head.sha }}"
+
+on:
+  pull_request:
+    branches: [master]
+    types: [labeled]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  approval:
+    if: github.event.label.name == 'aprobar-produccion'
+    name: Aprobación de Diego
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Validar autor, etiqueta, commit y controles anteriores
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          LABEL: ${{ github.event.label.name }}
+          SENDER: ${{ github.event.sender.login }}
+          LABEL_TIME: ${{ github.event.pull_request.updated_at }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          set -euo pipefail
+          test "$LABEL" = aprobar-produccion
+          test "$SENDER" = diegoblo
+          test "$GITHUB_ACTOR" = diegoblo
+          test "$GITHUB_TRIGGERING_ACTOR" = diegoblo
+          test "$DRAFT" = false
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?event=pull_request&head_sha=$PR_HEAD&per_page=1" |
+            jq -e --arg time "$LABEL_TIME" '
+              .workflow_runs[0] |
+              .conclusion == "success" and .updated_at <= $time
+            ' || { echo "::error::Espera al éxito de Nolan CI y vuelve a poner la etiqueta."; exit 1; }

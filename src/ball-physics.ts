@@ -1,8 +1,9 @@
 export const ballFloor = { left: 9, right: 91, back: 57, front: 91 };
 const GRAVITY = 128;
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+type Point = { x: number; y: number };
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-export function launchVelocity(samples) {
+export function launchVelocity(samples: Array<Point & { time: number }>) {
   const end = samples.at(-1);
   if (!end) return { x: 0, y: 0 };
   const start = samples.find(({ time }) => end.time - time <= 120) ?? end;
@@ -13,7 +14,7 @@ export function launchVelocity(samples) {
   return { x: x / limit, y: y / limit };
 }
 
-export function startBall(point, velocity) {
+export function startBall(point: Point, velocity: Point) {
   const speed = Math.hypot(velocity.x, velocity.y);
   const { left, right, back, front } = ballFloor;
   return {
@@ -30,7 +31,7 @@ export function startBall(point, velocity) {
   };
 }
 
-export function stepBall(previous, seconds) {
+export function stepBall(previous: ReturnType<typeof startBall>, seconds: number) {
   const ball = { ...previous };
   const { left, right, back, front } = ballFloor;
   const duration = clamp(seconds, 0, .12);

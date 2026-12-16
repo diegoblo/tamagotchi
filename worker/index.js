@@ -1,4 +1,4 @@
-// readSave, mergeSaves and SITE_FILES are supplied by the build.
+import { readSave, mergeSaves } from '../src/game.ts';
 const SAVE_PATH = '/api/partida';
 const CODE = /^Bearer [23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{20}$/;
 const LIMIT = 1_300_000;
@@ -74,8 +74,9 @@ async function saves(request, env) {
 
 function asset(request, pathname) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
-  const entry = SITE_FILES[pathname === '/' ? '/index.html' : pathname];
-  if (!entry || !Object.hasOwn(SITE_FILES, pathname === '/' ? '/index.html' : pathname)) {
+  const files = SITE_FILES;
+  const entry = files[pathname === '/' ? '/index.html' : pathname];
+  if (!entry || !Object.hasOwn(files, pathname === '/' ? '/index.html' : pathname)) {
     return new Response('Página no encontrada.', { status: 404 });
   }
   const [type, content, binary] = entry;

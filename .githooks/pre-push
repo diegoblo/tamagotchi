@@ -1,0 +1,8 @@
+#!/bin/sh
+while read -r local_ref local_sha remote_ref remote_sha
+do
+  if [ "$remote_ref" = "refs/heads/master" ]; then
+    echo "Push directo a master bloqueado. Sube una rama y abre una PR." >&2
+    exit 1
+  fi
+done
