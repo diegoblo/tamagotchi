@@ -3,8 +3,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "npm run build && node scripts/preview.mjs",
-    "test": "node --test",
-    "build": "node scripts/build.mjs"
+    "dev": "vite",
+    "start": "node scripts/build.mjs && node scripts/preview.mjs",
+    "test": "node --test *.test.js",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "test:e2e": "node scripts/build.mjs && playwright test",
+    "check": "node scripts/verify.mjs quick",
+    "verify": "node scripts/verify.mjs full",
+    "lab": "node evals/lab.mjs",
+    "lab:report": "node evals/report.mjs",
+    "lint": "node scripts/lint.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4"
   }
 }

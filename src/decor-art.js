@@ -41,11 +41,13 @@ export const starterDecor = [
   ['hortensia', 33, 45, .8], ['lamp', 58, 72, .9]
 ].map(([type, x, y, scale]) => ({ id: `base-${type}`, type, x, y, scale, flip: false }));
 
-export const starterCorner = [
+/** @type {Array<[string, number, number, number]>} */
+const cornerLayout = [
   ['jute-rug', 48, 96, 1.15], ['oval-mirror', 29, 49, .9], ['cat-tree', 62, 82, 1.05],
   ['blanket-basket', 76, 85, .91], ['rubber-plant', 40, 88, 1], ['pine-stool', 56, 95, .88],
   ['corner-monstera', 56, 68, .87]
-].map(([type, x, y, scale]) => ({ id: `corner-${type}`, type, x, y, scale, flip: false }));
+];
+export const starterCorner = cornerLayout.map(([type, x, y, scale]) => ({ id: `corner-${type}`, type, x, y, scale, flip: false }));
 
 const atlases = {
   furniture: { path: './assets/decor-muebles.png', columns: 4 },
@@ -76,7 +78,7 @@ function frameFor(type, view) {
 async function loadAtlas(name) {
   const { path, columns, rows } = atlases[name];
   const image = new Image();
-  image.src = new URL(path, import.meta.url).href;
+  image.src = new URL(path, document.baseURI).href;
   await image.decode();
   const scratch = document.createElement('canvas');
   scratch.width = image.naturalWidth;

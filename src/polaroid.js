@@ -1,7 +1,7 @@
-import { paintBasket, paintCat, spritesReady } from './art.js?v=31';
-import { roomFrame } from './lighting.js?v=31';
-import { basketSpot } from './pet-motion.js?v=31';
-import { paintDecor, prepareDecor } from './decor-art.js?v=31';
+import { paintBasket, paintCat, spritesReady } from './art.js';
+import { roomFrame } from './lighting.ts';
+import { basketSpot } from './pet-motion.js';
+import { paintDecor, prepareDecor } from './decor-art.js';
 
 const marker = {
   '0': 'M5 1C2 1 1 5 1 9s1 6 4 6 4-4 4-8-1-6-4-6Z',
@@ -98,8 +98,7 @@ function paintPhoto(canvas, photo, background) {
   writeMarker(ctx, photoDate(photo));
 }
 
-export function makePolaroid(document, photo) {
-  const canvas = document.createElement('canvas');
+export function makePolaroid(document, photo, canvas = document.createElement('canvas')) {
   canvas.width = 600;
   canvas.height = 682;
   canvas.setAttribute('role', 'img');

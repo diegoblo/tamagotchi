@@ -686,3 +686,35 @@ dialog::backdrop { background: #21103280; }
   0%, 100% { transform: none; }
   25%, 80% { transform: translateY(5%) scaleY(.77); }
 }
+
+.star-sky {
+  padding: 10px 0;
+  background: radial-gradient(1px 1px at 17% 23%, #ffe1ff, transparent) 0 0 / 31px 43px,
+    radial-gradient(1px 1px at 77% 69%, #93bcff, transparent) 0 0 / 47px 27px,
+    radial-gradient(ellipse at bottom, #634583, #191736 85%);
+}
+.star-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-width: 168px;
+  margin: auto;
+}
+.star-grid button {
+  aspect-ratio: 1;
+  background: #373364;
+  color: #b6b5ec;
+  border: 1px solid #736fa3;
+  border-radius: 12px;
+  font-size: 26px;
+  padding: 0;
+  transition: background .16s, color .16s;
+}
+.star-grid [aria-pressed="true"] {
+  background: #69466c;
+  border-color: #eaa37b;
+  color: #ffe894;
+  text-shadow: 0 0 10px #ffae42;
+}
+.star-grid button:disabled { opacity: 1; cursor: default; }
+.star-grid .hint, .star-grid button:focus-visible { outline: 2px solid #70ffdf; outline-offset: 1px; }

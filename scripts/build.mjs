@@ -1,4 +1,8 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { build } from 'vite';
+import { createHash } from 'node:crypto';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+
+await build();
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -17,7 +21,21 @@ for (const directory of ['dist', 'dist/assets']) {
   }
 }
 
-await mkdir('dist/server', { recursive: true });
-const code = await readFile('dist/game.js', 'utf8');
-const worker = await readFile('worker/index.js', 'utf8');
-await writeFile('dist/server/index.js', `${code}\nconst SITE_FILES = ${JSON.stringify(files)};\n${worker}`);
+const template = await readFile('scripts/sw.js', 'utf8');
+const hash = createHash('sha256').update(JSON.stringify(files)).update(template).digest('hex').slice(0, 16);
+const assets = Object.keys(files).map(path => '.' + path);
+const sw = `const CACHE = 'nolan-pocket-${hash}';\nconst ASSETS = ${JSON.stringify(assets)};\n${template}`;
+await writeFile('dist/sw.js', sw);
+files['/sw.js'] = [types['.js'], sw, false];
+
+await build({
+  configFile: false,
+  publicDir: false,
+  define: { SITE_FILES: 'bundledFiles' },
+  build: {
+    ssr: 'worker/index.js',
+    rolldownOptions: { output: { banner: 'const bundledFiles = ' + JSON.stringify(files) + ';' } },
+    outDir: 'dist/server',
+    target: 'es2023'
+  }
+});

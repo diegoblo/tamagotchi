@@ -26,16 +26,51 @@ export const needs = {
     message: 'Una siestita le ha sentado de maravilla.' }
 };
 
-const keys = [...Object.keys(needs), 'clean'];
-const careSet = (value) => Array.isArray(value) ? [...new Set(value.filter((key) => keys.includes(key)))] : [];
-const validTime = (value) => Number.isSafeInteger(value) && value >= 0;
+export type Need = keyof typeof needs;
+export type Care = Need | 'clean';
+export type Room = 'studio' | 'corner';
+export type Position = { x: number; y: number };
+export type Piece = Position & { id: string; type: string; scale: number; flip: boolean; view?: string; layer?: number };
+type Style = { updated: number; pieces: Piece[] | null; bed?: Position; litterBox?: Position };
+type ActiveRoom = { id: Room; updated: number };
+type Slot<T> = { updated: number; item: T | null } | null;
+export type Drawing = { id: string; time: number; offset?: number; image: string };
+type Litter = { since: number | null; treated: number | null; cleaned: number[]; scooped?: { drop: number; at: number }[] };
+export type Photo = {
+  id: string; time: number; stage: number;
+  room?: Room; decor?: Piece[]; bed?: Position; offset?: number;
+  light?: 'dawn' | 'day' | 'dusk' | 'night';
+  look?: { x?: number; bottom?: number; pose?: string; facing?: number };
+};
+export interface Save {
+  version: 1;
+  started: number;
+  lastCare: Partial<Record<Care, number>>;
+  days: Record<string, Care[]>;
+  photos: Photo[];
+  litter: Litter;
+  drawings: Drawing[];
+  desk: { photo: Slot<Photo>; drawing: Slot<Drawing> };
+  roomStyle: Style | null;
+  cornerStyle: Style | null;
+  activeRoom: ActiveRoom | null;
+  drawing: string;
+  drawingUpdated: number;
+  arcadeBest: number;
+  starLevel: number;
+  flightBest: number;
+}
+export const keys = Object.keys(needs) as Need[];
+export const careKeys: Care[] = [...keys, 'clean'];
+const careSet = (value: unknown): Care[] => Array.isArray(value) ? [...new Set(value.filter((key) => careKeys.includes(key)))] : [];
+const validTime = (value: number | null | undefined): value is number => Number.isSafeInteger(value) && typeof value === "number" && value >= 0;
 
 export function dayKey(date = new Date()) {
-  const part = (value) => String(value).padStart(2, '0');
+  const part = (value: number) => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${part(date.getMonth() + 1)}-${part(date.getDate())}`;
 }
 
-export function newGame(now = Date.now()) {
+export function newGame(now = Date.now()): Save {
   return {
     version: 1,
     started: now,
@@ -51,11 +86,12 @@ export function newGame(now = Date.now()) {
     cornerStyle: null,
     activeRoom: null,
     arcadeBest: 0,
+    starLevel: 0,
     flightBest: 0
   };
 }
 
-export function readSave(serialized, now = Date.now()) {
+export function readSave(serialized?: string | null, now = Date.now()): Save {
   if (!serialized) return newGame(now);
   try {
     const data = JSON.parse(serialized);
@@ -63,12 +99,12 @@ export function readSave(serialized, now = Date.now()) {
     const validDate = /^\d{4}-\d{2}-\d{2}$/;
     const days = Object.fromEntries(Object.entries(data.days ?? {}).filter(([day]) => validDate.test(day))
       .map(([day, actions]) => [day, careSet(actions)]));
-    const lastCare = Object.fromEntries(keys.filter((key) => Number.isFinite(data.lastCare?.[key]))
+    const lastCare = Object.fromEntries(careKeys.filter((key) => Number.isFinite(data.lastCare?.[key]))
       .map((key) => [key, data.lastCare[key]]));
     const photos = Array.isArray(data.photos) ? data.photos.filter(validPhoto).slice(0, 18) : [];
     const drawing = typeof data.drawing === 'string' && data.drawing.startsWith('data:image/png;base64,')
       ? data.drawing : '';
-    const number = (value) => Number.isSafeInteger(value) ? Math.max(0, value) : 0;
+    const number = (value: number) => Number.isSafeInteger(value) ? Math.max(0, value) : 0;
     return {
       ...newGame(data.started), lastCare, days, photos, drawing, litter: readLitter(data.litter),
       drawings: Array.isArray(data.drawings) ? recentDrawings(data.drawings.filter(validDrawing)) : [],
@@ -76,6 +112,7 @@ export function readSave(serialized, now = Date.now()) {
       roomStyle: readRoomStyle(data.roomStyle),
       cornerStyle: readRoomStyle(data.cornerStyle), activeRoom: readActiveRoom(data.activeRoom),
       drawingUpdated: number(data.drawingUpdated), arcadeBest: number(data.arcadeBest),
+      starLevel: Math.min(6, number(data.starLevel)),
       flightBest: number(data.flightBest)
     };
   } catch {
@@ -83,11 +120,11 @@ export function readSave(serialized, now = Date.now()) {
   }
 }
 
-export function mergeSaves(first, second) {
+export function mergeSaves(first: Save, second: Save): Save {
   const started = Math.min(first.started, second.started);
   const days = Object.fromEntries([...new Set([...Object.keys(first.days), ...Object.keys(second.days)])]
     .sort().map((day) => [day, careSet([...(first.days[day] ?? []), ...(second.days[day] ?? [])]).sort()]));
-  const lastCare = Object.fromEntries(keys.map((key) => (
+  const lastCare = Object.fromEntries(careKeys.map((key) => (
     [key, Math.max(first.lastCare[key] ?? -Infinity, second.lastCare[key] ?? -Infinity)]
   )).filter(([, value]) => Number.isFinite(value)));
   const photos = [...new Map([...second.photos, ...first.photos].map((photo) => [photo.id, photo])).values()]
@@ -108,13 +145,14 @@ export function mergeSaves(first, second) {
     cornerStyle: newerRoomStyle(first.cornerStyle, second.cornerStyle),
     activeRoom: newerActiveRoom(first.activeRoom, second.activeRoom),
     arcadeBest: Math.max(first.arcadeBest, second.arcadeBest),
+    starLevel: Math.max(first.starLevel, second.starLevel),
     flightBest: Math.max(first.flightBest, second.flightBest)
   };
 }
 
-export function readDecor(pieces) {
+export function readDecor(pieces: unknown) {
   if (!Array.isArray(pieces)) return null;
-  const unique = new Map();
+  const unique = new Map<string, Piece>();
   for (const piece of pieces.slice(0, DECOR_LIMIT)) {
     if (!piece || !/^[a-z0-9-]{1,48}$/.test(piece.id ?? '') || !/^[a-z0-9-]{1,32}$/.test(piece.type ?? '') ||
       ![piece.x, piece.y, piece.scale].every(Number.isFinite)) continue;
@@ -128,85 +166,85 @@ export function readDecor(pieces) {
   return [...unique.values()];
 }
 
-function readRoomStyle(style) {
+function readRoomStyle(style: Style | null): Style | null {
   if (!validTime(style?.updated) || (style.pieces !== null && !Array.isArray(style.pieces))) return null;
   return { updated: style.updated, pieces: readDecor(style.pieces), bed: readBed(style.bed), litterBox: readBed(style.litterBox) };
 }
 
-function readBed(bed) {
-  if (!Number.isFinite(bed?.x) || !Number.isFinite(bed?.y)) return undefined;
+function readBed(bed?: Position) {
+  if (!bed || !Number.isFinite(bed.x) || !Number.isFinite(bed?.y)) return undefined;
   return { x: Math.min(86, Math.max(14, bed.x)), y: Math.min(97, Math.max(62, bed.y)) };
 }
 
-function newerRoomStyle(first, second) {
+function newerRoomStyle(first: Style | null, second: Style | null) {
   const delta = (first?.updated ?? -1) - (second?.updated ?? -1);
   if (delta) return delta > 0 ? first : second;
   return JSON.stringify(first?.pieces) > JSON.stringify(second?.pieces) ? first : second ?? null;
 }
 
-export function saveRoomStyle(state, pieces, now = Date.now(), room = 'studio', bed, litterBox) {
+export function saveRoomStyle(state: Save, pieces: unknown, now = Date.now(), room: Room = 'studio', bed?: Position, litterBox?: Position) {
   const key = room === 'corner' ? 'cornerStyle' : 'roomStyle';
   const updated = Math.max(now, (state[key]?.updated ?? -1) + 1);
   return { ...state, [key]: { updated, pieces: readDecor(pieces), bed: readBed(bed ?? state[key]?.bed), litterBox: readBed(litterBox ?? state[key]?.litterBox) } };
 }
 
-function readActiveRoom(value) {
+function readActiveRoom(value: ActiveRoom | null) {
   return validTime(value?.updated) && ['studio', 'corner'].includes(value.id) ? { updated: value.updated, id: value.id } : null;
 }
 
-function newerActiveRoom(first, second) {
+function newerActiveRoom(first: ActiveRoom | null, second: ActiveRoom | null) {
   const delta = (first?.updated ?? -1) - (second?.updated ?? -1);
   if (delta) return delta > 0 ? first : second;
   return first?.id === 'corner' ? first : second ?? null;
 }
 
-export function chooseRoom(state, id, now = Date.now()) {
+export function chooseRoom(state: Save, id: Room, now = Date.now()) {
   if (!['studio', 'corner'].includes(id) || id === (state.activeRoom?.id ?? 'studio')) return state;
   return { ...state, activeRoom: { id, updated: Math.max(now, (state.activeRoom?.updated ?? -1) + 1) } };
 }
 
-function validKeepsake(item) {
+function validKeepsake(item: Photo | Drawing) {
   return item && typeof item.id === 'string' && typeof item.time === 'number' && Number.isFinite(new Date(item.time).getTime());
 }
 
-function validPhoto(photo) {
+function validPhoto(photo: Photo) {
   return validKeepsake(photo) && Number.isInteger(photo.stage) && photo.stage >= 0 && photo.stage < stages.length;
 }
 
-function validDrawing(drawing) {
+function validDrawing(drawing: Drawing) {
   return validKeepsake(drawing) && typeof drawing.image === 'string' && drawing.image.length <= DRAWING_LIMIT &&
     /^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+=*$/.test(drawing.image);
 }
 
-function recentDrawings(drawings) {
+function recentDrawings(drawings: Drawing[]) {
   return [...new Map(drawings.map((item) => [item.id, item])).values()]
     .sort((a, b) => b.time - a.time || a.id.localeCompare(b.id)).slice(0, DRAWING_COUNT);
 }
 
-function readDeskSlot(slot, validate) {
+function readDeskSlot<T>(slot: Slot<T>, validate: (item: T) => boolean) {
   return validTime(slot?.updated) && (slot.item === null || validate(slot.item)) ? slot : null;
 }
 
-function newerSlot(first, second) {
+function newerSlot<T extends { id: string }>(first: Slot<T>, second: Slot<T>) {
   const delta = (first?.updated ?? -1) - (second?.updated ?? -1);
   if (delta) return delta > 0 ? first : second;
   if (first?.item === null || second?.item === null) return first?.item === null ? first : second;
   return (first?.item?.id ?? '') > (second?.item?.id ?? '') ? first : second ?? null;
 }
 
-export function saveDrawing(state, item) {
+export function saveDrawing(state: Save, item: Drawing) {
   if (!validDrawing(item)) return state;
   return { ...state, drawings: recentDrawings([item, ...state.drawings]) };
 }
 
-export function hangOnDesk(state, kind, item, now = Date.now()) {
+export function hangOnDesk(state: Save, kind: keyof Save["desk"], item: Photo | Drawing | null, now = Date.now()) {
   const old = state.desk[kind];
   if ((old?.item ?? null) === item) return state;
   const updated = Math.max(now, (old?.updated ?? -1) + 1);
   return { ...state, desk: { ...state.desk, [kind]: { updated, item } } };
 }
 
-export function progress(state, date = new Date()) {
+export function progress(state: Save, date = new Date()) {
   const todayKey = dayKey(date);
   const completed = Object.entries(state.days).filter(([day, actions]) => day <= todayKey && actions.length >= 2).length;
   const total = Math.min(TARGET, completed);
@@ -214,7 +252,7 @@ export function progress(state, date = new Date()) {
   return { total, stage, today: state.days[todayKey] ?? [] };
 }
 
-export function growthMood(state, date = new Date()) {
+export function growthMood(state: Save, date = new Date()) {
   const { stage, total, today } = progress(state, date);
   if (stage === stages.length - 1) return 'adult';
   const yesterday = new Date(date);
@@ -224,8 +262,8 @@ export function growthMood(state, date = new Date()) {
   return total ? 'returning' : 'settling';
 }
 
-export function care(state, key, date = new Date()) {
-  if (!keys.includes(key)) return state;
+export function care(state: Save, key: Care, date = new Date()) {
+  if (!careKeys.includes(key)) return state;
   const now = date.getTime();
   if (key === 'clean') {
     if (!litterStatus(state, now).waste) return state;
@@ -236,14 +274,14 @@ export function care(state, key, date = new Date()) {
   return { ...state, days, lastCare: { ...state.lastCare, [key]: now } };
 }
 
-export function meter(state, key, now = Date.now()) {
+export function meter(state: Save, key: Need, now = Date.now()) {
   const need = needs[key];
   const cared = state.lastCare[key];
   const elapsed = Math.max(0, now - (cared ?? state.started)) / HOUR;
   return Math.round(Math.max(need.floor, (cared === undefined ? need.initial : 100) - elapsed * need.decay));
 }
 
-function readLitter(value) {
+function readLitter(value: Litter): Litter {
   if (!validTime(value?.since)) return { since: null, treated: null, cleaned: [] };
   const since = value.since;
   const treated = validTime(value.treated) && value.treated >= since ? value.treated : null;
@@ -259,7 +297,7 @@ function readLitter(value) {
   };
 }
 
-function mergeLitter(first, second) {
+function mergeLitter(first: Litter, second: Litter) {
   if (first?.since == null) return readLitter(second);
   if (second?.since == null) return readLitter(first);
   return readLitter({
@@ -270,25 +308,25 @@ function mergeLitter(first, second) {
   });
 }
 
-export function startLitter(state, now = Date.now()) {
+export function startLitter(state: Save, now = Date.now()) {
   if (state.litter?.since != null) return state;
   return { ...state, litter: { since: now, treated: null, cleaned: [] } };
 }
 
-export function litterContents(state, now = Date.now()) {
+export function litterContents(state: Save, now = Date.now()) {
   const litter = state.litter;
   if (litter?.since == null) return { drops: [], mood: 'well' };
   let next = (litter.treated ?? litter.since) + LITTER_INTERVAL;
-  let drops = [];
+  let drops: number[] = [];
   let sick = false;
-  function fill(time) {
+  function fill(time: number) {
     const arrivals = Math.max(0, Math.floor((time - next) / LITTER_INTERVAL) + 1);
     const available = Math.min(3 - drops.length, arrivals);
     for (let index = 0; index < available; index++) drops.push(next + index * LITTER_INTERVAL);
     next += arrivals * LITTER_INTERVAL;
     sick ||= drops.length > 0 && time - drops[0] >= LITTER_SICK_DELAY;
   }
-  const actions = [...litter.cleaned.map((at) => ({ at })), ...(litter.scooped ?? [])].sort((a, b) => a.at - b.at);
+  const actions: { at: number; drop?: number }[] = [...litter.cleaned.map((at) => ({ at })), ...(litter.scooped ?? [])].sort((a, b) => a.at - b.at);
   for (const action of actions) {
     if (action.at > now) break;
     fill(action.at);
@@ -302,12 +340,12 @@ export function litterContents(state, now = Date.now()) {
   return { drops, mood: sick ? 'sick' : now - drops[0] >= LITTER_SAD_DELAY ? 'sad' : 'well' };
 }
 
-export function litterStatus(state, now = Date.now()) {
+export function litterStatus(state: Save, now = Date.now()) {
   const { drops, mood } = litterContents(state, now);
   return { waste: drops.length, mood };
 }
 
-export function scoopLitter(state, drop, date = new Date()) {
+export function scoopLitter(state: Save, drop: number, date = new Date()) {
   const at = date.getTime();
   const { drops } = litterContents(state, at);
   if (!drops.includes(drop)) return state;
@@ -316,7 +354,7 @@ export function scoopLitter(state, drop, date = new Date()) {
   return { ...state, litter };
 }
 
-export function visitVet(state, now = Date.now()) {
+export function visitVet(state: Save, now = Date.now()) {
   if (litterStatus(state, now).mood !== 'sick') return state;
   return { ...state, litter: readLitter({ ...state.litter, treated: now }) };
 }

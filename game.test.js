@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { care, dayKey, growthMood, hangOnDesk, litterContents, litterStatus, mergeSaves, meter, newGame, progress, readSave, saveDrawing, saveRoomStyle, scoopLitter, startLitter, visitVet } from './dist/game.js';
-import { roomTime } from './dist/lighting.js';
+import { care, dayKey, growthMood, hangOnDesk, litterContents, litterStatus, mergeSaves, meter, newGame, progress, readSave, saveDrawing, saveRoomStyle, scoopLitter, startLitter, visitVet } from './src/game.ts';
+import { roomTime } from './src/lighting.ts';
 
 const date = (offset) => new Date(2026, 11, 15 + offset, 13);
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ballFloor, launchVelocity, startBall, stepBall } from './dist/ball-physics.js';
+import { ballFloor, launchVelocity, startBall, stepBall } from './src/ball-physics.ts';
 
 test('recent drag direction and speed determine the release impulse', () => {
   const end = { x: 45, y: 71, time: 160 };

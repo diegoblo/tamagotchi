@@ -1,5 +1,5 @@
-import { paintCat, spritesReady } from './art.js?v=31';
-import { basketOpenings, floorLimit } from './room-geometry.js?v=31';
+import { paintCat, spritesReady } from './art.js';
+import { basketOpenings, floorLimit } from './room-geometry.js';
 
 export const basketSpot = { x: 25, bottom: 8 };
 

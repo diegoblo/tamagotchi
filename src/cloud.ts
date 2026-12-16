@@ -1,19 +1,27 @@
-import { SAVE_KEY, mergeSaves, readSave } from './game.js?v=31';
+import { type Save, SAVE_KEY, mergeSaves, readSave } from './game.ts';
+
+type Session = { code: string; key: string };
+type StorageAdapter = {
+  getLocal(key?: string): Save;
+  getLocal(key: string, optional: true): Save | undefined;
+  adopt(save: Save): void;
+  describe(text: string): void;
+};
 
 const SESSION_KEY = 'nolan-de-bolsillo.account.v1';
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const valid = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{20}$/;
-const format = (code) => code.match(/.{4}/g).join('–');
-const normalize = (code) => code.toUpperCase().replace(/[\s\-–—]/g, '');
+const format = (code: string) => code.match(/.{4}/g)!.join('–');
+const normalize = (code: string) => code.toUpperCase().replace(/[\s\-–—]/g, '');
 
-async function cacheKey(code) {
+async function cacheKey(code: string) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)));
   return `${SAVE_KEY}.cloud.${[...digest].slice(0, 12).map((part) => part.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function savedSession() {
+function savedSession(): Session | undefined {
   try {
-    const data = JSON.parse(localStorage.getItem(SESSION_KEY));
+    const data = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null');
     if (valid.test(data?.code ?? '') && /^nolan-de-bolsillo\.v1\.cloud\.[0-9a-f]{24}$/.test(data.key)) return data;
   } catch {
     // The local game is still usable when storage is disabled.
@@ -21,14 +29,14 @@ function savedSession() {
   return undefined;
 }
 
-async function request(code, method, state) {
+async function request(code: string, method: 'PUT' | 'GET' | 'POST', state?: Save) {
   const response = await fetch('./api/partida', {
     method,
     headers: {
       Authorization: `Bearer ${code}`,
       ...(state ? { 'Content-Type': 'application/json' } : {})
     },
-    body: state ? JSON.stringify(state) : undefined,
+    ...(method !== 'GET' && state ? { body: JSON.stringify(state) } : {}),
     credentials: 'omit',
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000)
@@ -39,11 +47,11 @@ async function request(code, method, state) {
   return readSave(result);
 }
 
-export function mountCloud({ getLocal, adopt, describe }) {
+export function mountCloud({ getLocal, adopt, describe }: StorageAdapter) {
   let session = savedSession();
-  let activeRequest;
+  let activeRequest: Session | undefined;
   let queued = false;
-  let timer;
+  let timer: number | undefined;
 
   function queue() {
     if (!session) return;
@@ -74,7 +82,7 @@ export function mountCloud({ getLocal, adopt, describe }) {
     }
   }
 
-  function storeSession(account) {
+  function storeSession(account?: Session) {
     try {
       if (account) localStorage.setItem(SESSION_KEY, JSON.stringify(account));
       else localStorage.removeItem(SESSION_KEY);
@@ -86,7 +94,7 @@ export function mountCloud({ getLocal, adopt, describe }) {
     queued = false;
   }
 
-  async function connect(rawCode) {
+  async function connect(rawCode?: string) {
     const code = rawCode === undefined
       ? Array.from(crypto.getRandomValues(new Uint8Array(20)), (part) => alphabet[part & 31]).join('')
       : normalize(rawCode);
@@ -110,7 +118,7 @@ export function mountCloud({ getLocal, adopt, describe }) {
     describe('Partida local');
   }
 
-  function restoreAcrossTabs(event) {
+  function restoreAcrossTabs(event: StorageEvent) {
     if (event.key !== SESSION_KEY) return false;
     clearTimeout(timer);
     queued = false;
