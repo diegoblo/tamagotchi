@@ -1,14 +1,14 @@
-import { care, chooseRoom, DRAWING_COUNT, DRAWING_LIMIT, growthMood, hangOnDesk, litterContents, litterStatus, mergeSaves, meter, needs, progress, readSave, saveDrawing, saveRoomStyle, scoopLitter, stages, startLitter, visitVet } from './game.js?v=27';
-import { icon, litterPilePositions, paintBasket, paintCat, paintLitter, spritesReady } from './art.js?v=27';
-import { setMusicMood, toggleMusic } from './music.js?v=27';
-import { mountRoomCare } from './room-care.js?v=27';
-import { basketSpot, mountPetMotion } from './pet-motion.js?v=27';
-import { mountCloud } from './cloud.js?v=27';
-import { roomFrame, roomTime } from './lighting.js?v=27';
-import { mountFlight } from './flight.js?v=27';
-import { makePolaroid, photoDate } from './polaroid.js?v=27';
-import { mountDecorEditor } from './decor-editor.js?v=27';
-import { starterCorner } from './decor-art.js?v=27';
+import { care, chooseRoom, DRAWING_COUNT, DRAWING_LIMIT, growthMood, hangOnDesk, litterContents, litterStatus, mergeSaves, meter, needs, progress, readSave, saveDrawing, saveRoomStyle, scoopLitter, stages, startLitter, visitVet } from './game.js?v=30';
+import { icon, litterPilePositions, paintBasket, paintCat, paintLitter, spritesReady } from './art.js?v=30';
+import { setMusicMood, toggleMusic } from './music.js?v=30';
+import { mountRoomCare } from './room-care.js?v=30';
+import { basketSpot, mountPetMotion } from './pet-motion.js?v=30';
+import { mountCloud } from './cloud.js?v=30';
+import { roomFrame, roomTime } from './lighting.js?v=30';
+import { mountFlight } from './flight.js?v=30';
+import { makePolaroid, photoDate } from './polaroid.js?v=30';
+import { mountDecorEditor } from './decor-editor.js?v=30';
+import { starterCorner } from './decor-art.js?v=30';
 
 let floatingWindow;
 const $ = (id) => document.getElementById(id) ?? floatingWindow?.document.getElementById(id);

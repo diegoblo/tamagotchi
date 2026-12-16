@@ -1,5 +1,5 @@
-import { DECOR_LIMIT } from './game.js?v=27';
-import { decorCatalog, decorDepth, decorThumbnail, decorWidth, starterCorner, starterDecor } from './decor-art.js?v=27';
+import { DECOR_LIMIT } from './game.js?v=30';
+import { decorCatalog, decorDepth, decorThumbnail, decorWidth, starterCorner, starterDecor } from './decor-art.js?v=30';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const position = (x, y) => ({ x: Math.round(clamp(x, 3, 97) * 10) / 10, y: Math.round(clamp(y, 9, 97) * 10) / 10 });

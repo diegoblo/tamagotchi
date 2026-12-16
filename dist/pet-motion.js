@@ -1,4 +1,5 @@
-import { paintCat, spritesReady } from './art.js?v=27';
+import { paintCat, spritesReady } from './art.js?v=30';
+import { basketOpenings, floorLimit } from './room-geometry.js?v=30';
 
 export const basketSpot = { x: 25, bottom: 8 };
 
@@ -8,12 +9,13 @@ const route = [
 ];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-export function treeSpots(bounds, scene, basket, mirrored = false) {
+export function treeSpots(bounds, scene, basket, view = 'front', mirrored = false) {
   const at = (x, y) => ({
     x: clamp(100 * (bounds.left + bounds.width * (mirrored ? 1 - x : x) - scene.left) / scene.width, 7, 93),
     bottom: clamp(100 * (scene.bottom - bounds.top - bounds.height * y) / scene.height, 2, 78)
   });
-  return { trunk: at(.45, .87), perch: at(basket ? .67 : .32, basket ? .32 : .22) };
+  const opening = basketOpenings[view]?.[basket] ?? basketOpenings.front[basket];
+  return { trunk: at(.45, .96), perch: at(opening.x, opening.y) };
 }
 
 export function mountPetMotion(room, wrap, canvas, announceNap) {
@@ -34,6 +36,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
   let treeGround;
   let treeVisits = 0;
   let litterVisit;
+  let sleepingCat;
 
   const view = () => room.ownerDocument.defaultView;
   const reduced = () => view().matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,6 +58,17 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
     position = next;
     wrap.style.left = `${next.x}%`;
     wrap.style.bottom = `${next.bottom}%`;
+  }
+
+  function onFloor(point) {
+    const bounds = room.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return point;
+    const corner = room.dataset.scene === 'corner';
+    const decorated = room.classList.contains('customized');
+    const backdrop = room.querySelector(corner ? '.corner-backdrop' : decorated ? '.decor-backdrop' : '#backdrop');
+    const image = { width: backdrop?.naturalWidth || 3, height: backdrop?.naturalHeight || 2 };
+    const limit = floorLimit(point, bounds, image, { corner, decorated, foot: wrap.offsetHeight * .125 });
+    return { x: point.x, bottom: Math.min(point.bottom, limit) };
   }
 
   function clearPlan() {
@@ -82,7 +96,8 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
       const elapsed = time - start;
       const ratio = clamp(elapsed / duration, 0, 1);
       const ease = ratio * ratio * (3 - 2 * ratio);
-      place({ x: from.x + dx * ease, bottom: from.bottom + dy * ease });
+      const stepPosition = { x: from.x + dx * ease, bottom: from.bottom + dy * ease };
+      place(climbing ? stepPosition : onFloor(stepPosition));
       if (ratio === 1) {
         frame = undefined;
         done();
@@ -135,6 +150,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
 
   function idle(delay) {
     clearPlan();
+    if (!treeGround) place(onFloor(position));
     facing = 1;
     show(mood === 'sick' ? 'closed' : 'idle', 'calm');
     draw();
@@ -163,29 +179,83 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
   }
 
   function leaveTree() {
-    if (treeGround) place(treeGround);
+    if (treeGround) place(onFloor(treeGround));
     treeGround = undefined;
+    sleepingCat?.remove();
+    sleepingCat = undefined;
     delete wrap.dataset.perched;
+    delete wrap.dataset.inTreeBasket;
+  }
+
+  function paintInBasket(opening, element) {
+    const treeImage = element.querySelector('canvas');
+    const layer = room.ownerDocument.createElement('canvas');
+    layer.className = 'tree-sleep-layer';
+    layer.width = treeImage.width;
+    layer.height = treeImage.height;
+    const ctx = layer.getContext('2d');
+    paintCat(canvas, stage, { pose: 'tree-sleep' });
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let left = canvas.width, top = canvas.height, right = 0, bottom = 0;
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        if (pixels[(y * canvas.width + x) * 4 + 3] < 100) continue;
+        left = Math.min(left, x); right = Math.max(right, x);
+        top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+    }
+    if (right <= left || bottom <= top) return;
+    const x = opening.x * layer.width;
+    const y = opening.rim * layer.height;
+    const width = opening.width * layer.width;
+    const depth = layer.height * .042;
+    const catWidth = width * [.68, .75, .82, .88][stage];
+    const catHeight = catWidth * (bottom - top + 1) / (right - left + 1) * .9;
+    ctx.imageSmoothingEnabled = false;
+
+    // Keep the wicker lip from the tree sprite visible in front of the sleeping cat.
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x - width * .47, y - depth * 2);
+    ctx.lineTo(x + width * .47, y - depth * 2);
+    ctx.lineTo(x + width * .47, y - depth * .24);
+    ctx.quadraticCurveTo(x + width * .21, y + depth * 1.1, x, y + depth * .76);
+    ctx.quadraticCurveTo(x - width * .21, y + depth * 1.1, x - width * .47, y - depth * .24);
+    ctx.closePath();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.ellipse(x, y + depth * .28, catWidth * .53, depth * .32, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#572c2964';
+    ctx.fill();
+    ctx.drawImage(canvas, left, top, right - left + 1, bottom - top + 1,
+      x - catWidth / 2, y + depth - catHeight, catWidth, catHeight);
+    ctx.restore();
+    sleepingCat = layer;
+    element.append(layer);
+    wrap.dataset.inTreeBasket = 'true';
   }
 
   function visitTree() {
     const bounds = tree.getBoundingClientRect();
     const scene = room.getBoundingClientRect();
     if (!bounds.width || !bounds.height || !scene.width || !scene.height) return false;
-    const fromRear = tree.dataset.view === 'rear';
-    const { trunk, perch } = treeSpots(bounds, scene, treeVisits % 2, fromRear !== tree.classList.contains('flipped'));
+    const orientation = tree.dataset.view === 'default' ? 'front' : tree.dataset.view;
+    const basket = treeVisits % 2;
+    const feature = tree;
+    const { trunk, perch } = treeSpots(bounds, scene, basket, orientation, tree.classList.contains('flipped'));
     const climb = treeVisits % 3 !== 2;
     treeVisits += 1;
     walk(trunk, 1150, () => {
       facing = 1;
       sequence([['groom', 'scratching', 1600]], () => {
         if (!climb) return idle();
-        treeGround = trunk;
+        treeGround = onFloor(trunk);
         wrap.dataset.perched = 'true';
         walk(perch, 1250, () => {
           nap = { until: Date.now() + 18_000, source: 'tree' };
           announceNap('asleep', 'tree');
           show('tree-sleep', 'dreaming');
+          paintInBasket((basketOpenings[orientation] ?? basketOpenings.front)[basket], feature);
           later(18_000, wake);
         }, true);
       });
@@ -208,7 +278,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
   function followBall(point, seconds) {
     const scene = room.getBoundingClientRect();
     const footOffset = 11 * wrap.getBoundingClientRect().height / scene.height;
-    const goal = { x: clamp(point.x, 11, 89), bottom: clamp(100 - point.y - footOffset, 2, 27) };
+    const goal = onFloor({ x: clamp(point.x, 11, 89), bottom: clamp(100 - point.y - footOffset, 2, 27) });
     const dx = goal.x - position.x;
     const dy = goal.bottom - position.bottom;
     const distance = Math.hypot(dx, dy * 1.25);
@@ -218,7 +288,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
       return true;
     }
     const ratio = Math.min(1, seconds * 91 / distance);
-    place({ x: position.x + dx * ratio, bottom: position.bottom + dy * ratio });
+    place(onFloor({ x: position.x + dx * ratio, bottom: position.bottom + dy * ratio }));
     if (Math.abs(dx) > 1) facing = dx < 0 ? -1 : 1;
     runTime += seconds;
     const stride = Math.floor(runTime / .105) % 2 ? 'step-b' : 'step-a';

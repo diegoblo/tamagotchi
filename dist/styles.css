@@ -568,6 +568,8 @@ dialog::backdrop { background: #21103280; }
 .decor-object:disabled { opacity: 1; }
 .decor-object canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; pointer-events: none; }
 .decor-object.flipped canvas { transform: scaleX(-1); }
+.decor-object .tree-sleep-layer { position: absolute; inset: 0; height: 100%; }
+.pet-wrap[data-in-tree-basket] :is(#pet, .pet-shadow) { visibility: hidden; }
 .decorate-trigger { min-height: 28px; padding: 3px 7px; font-size: .73rem; letter-spacing: 0; }
 .decorate-trigger.season-active [data-icon] { color: #638658; }
 .pip-body .decorate-trigger { display: none; }
