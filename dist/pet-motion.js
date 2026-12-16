@@ -1,5 +1,5 @@
-import { paintCat, spritesReady } from './art.js?v=30';
-import { basketOpenings, floorLimit } from './room-geometry.js?v=30';
+import { paintCat, spritesReady } from './art.js?v=31';
+import { basketOpenings, floorLimit } from './room-geometry.js?v=31';
 
 export const basketSpot = { x: 25, bottom: 8 };
 
@@ -178,13 +178,17 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
     } else walk(spot, 1150, squat);
   }
 
+  function uncoverTreeNap() {
+    sleepingCat?.remove();
+    sleepingCat = undefined;
+    delete wrap.dataset.inTreeBasket;
+  }
+
   function leaveTree() {
     if (treeGround) place(onFloor(treeGround));
     treeGround = undefined;
-    sleepingCat?.remove();
-    sleepingCat = undefined;
+    uncoverTreeNap();
     delete wrap.dataset.perched;
-    delete wrap.dataset.inTreeBasket;
   }
 
   function paintInBasket(opening, element) {
@@ -265,7 +269,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
 
   function hold() {
     held = true;
-    wake();
+    wake({ descend: false });
     leaveTree();
     idle();
   }
@@ -296,10 +300,22 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
     return distance < 7;
   }
 
-  function wake() {
+  function wake({ descend = true } = {}) {
     if (!nap) return false;
     const { source } = nap;
     nap = undefined;
+    clearPlan();
+    if (source === 'tree' && descend && treeGround && !reduced()) {
+      uncoverTreeNap();
+      announceNap('awake', source);
+      const ground = onFloor(treeGround);
+      const branch = { x: ground.x, bottom: Math.max(ground.bottom, position.bottom - 5) };
+      walk(branch, 360, () => walk(ground, 1150, () => {
+        leaveTree();
+        idle();
+      }, true), true);
+      return true;
+    }
     leaveTree();
     announceNap('awake', source);
     idle();
@@ -372,7 +388,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
       tree = next;
       visit = 0;
       if (leaving) {
-        if (wake()) return;
+        if (wake({ descend: false })) return;
         leaveTree();
       }
       if (!held && !nap) idle(4000);
