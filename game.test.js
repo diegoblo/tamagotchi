@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { care, dayKey, growthMood, hangOnDesk, litterStatus, mergeSaves, meter, newGame, progress, readSave, saveDrawing, startLitter, visitVet } from './dist/game.js';
+import { care, dayKey, growthMood, hangOnDesk, litterStatus, mergeSaves, meter, newGame, progress, readSave, saveDrawing, saveRoomStyle, startLitter, visitVet } from './dist/game.js';
 import { roomTime } from './dist/lighting.js';
 
 const date = (offset) => new Date(2026, 11, 15 + offset, 13);
@@ -80,6 +80,19 @@ test('different devices merge care, photos and high scores without reviving an e
 });
 
 const hour = (offset) => date(0).getTime() + offset * 3_600_000;
+
+test('furniture views and sizes survive saving alongside layouts created before views existed', () => {
+  const game = newGame(hour(0));
+  const piece = { id: 'my-chair', type: 'chair', x: 54, y: 82, scale: 1.37, flip: false };
+  const oldStudio = saveRoomStyle(game, [piece], hour(1));
+  const corner = saveRoomStyle(game, [{ ...piece, view: 'angle', layer: -4 }], hour(2), 'corner', { x: 48, y: 89 });
+  const loaded = readSave(JSON.stringify(mergeSaves(oldStudio, corner)));
+  assert.equal(loaded.roomStyle.pieces[0].view, undefined);
+  assert.equal(loaded.cornerStyle.pieces[0].view, 'angle');
+  assert.equal(loaded.cornerStyle.pieces[0].scale, 1.37);
+  assert.equal(loaded.cornerStyle.pieces[0].layer, -4);
+  assert.deepEqual(loaded.cornerStyle.bed, { x: 48, y: 89 });
+});
 
 test('a dirty litter box affects mood and cleaning counts only when the box has been used', () => {
   const game = newGame(hour(0));

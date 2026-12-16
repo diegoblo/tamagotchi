@@ -48,6 +48,8 @@ export function newGame(now = Date.now()) {
     drawings: [],
     desk: { photo: null, drawing: null },
     roomStyle: null,
+    cornerStyle: null,
+    activeRoom: null,
     arcadeBest: 0,
     flightBest: 0
   };
@@ -72,6 +74,7 @@ export function readSave(serialized, now = Date.now()) {
       drawings: Array.isArray(data.drawings) ? recentDrawings(data.drawings.filter(validDrawing)) : [],
       desk: { photo: readDeskSlot(data.desk?.photo, validPhoto), drawing: readDeskSlot(data.desk?.drawing, validDrawing) },
       roomStyle: readRoomStyle(data.roomStyle),
+      cornerStyle: readRoomStyle(data.cornerStyle), activeRoom: readActiveRoom(data.activeRoom),
       drawingUpdated: number(data.drawingUpdated), arcadeBest: number(data.arcadeBest),
       flightBest: number(data.flightBest)
     };
@@ -102,6 +105,8 @@ export function mergeSaves(first, second) {
       drawing: newerSlot(first.desk?.drawing, second.desk?.drawing)
     },
     roomStyle: newerRoomStyle(first.roomStyle, second.roomStyle),
+    cornerStyle: newerRoomStyle(first.cornerStyle, second.cornerStyle),
+    activeRoom: newerActiveRoom(first.activeRoom, second.activeRoom),
     arcadeBest: Math.max(first.arcadeBest, second.arcadeBest),
     flightBest: Math.max(first.flightBest, second.flightBest)
   };
@@ -115,7 +120,9 @@ export function readDecor(pieces) {
       ![piece.x, piece.y, piece.scale].every(Number.isFinite)) continue;
     unique.set(piece.id, {
       id: piece.id, type: piece.type, x: Math.min(97, Math.max(3, piece.x)), y: Math.min(97, Math.max(9, piece.y)),
-      scale: Math.min(1.65, Math.max(.55, piece.scale)), flip: piece.flip === true
+      scale: Math.min(1.65, Math.max(.55, piece.scale)), flip: piece.flip === true,
+      view: ['front', 'rear', 'angle'].includes(piece.view) ? piece.view : undefined,
+      layer: Number.isSafeInteger(piece.layer) ? Math.min(1_000_000, Math.max(-1_000_000, piece.layer)) : undefined
     });
   }
   return [...unique.values()];
@@ -123,7 +130,12 @@ export function readDecor(pieces) {
 
 function readRoomStyle(style) {
   if (!validTime(style?.updated) || (style.pieces !== null && !Array.isArray(style.pieces))) return null;
-  return { updated: style.updated, pieces: readDecor(style.pieces) };
+  return { updated: style.updated, pieces: readDecor(style.pieces), bed: readBed(style.bed) };
+}
+
+function readBed(bed) {
+  if (!Number.isFinite(bed?.x) || !Number.isFinite(bed?.y)) return undefined;
+  return { x: Math.min(86, Math.max(14, bed.x)), y: Math.min(97, Math.max(62, bed.y)) };
 }
 
 function newerRoomStyle(first, second) {
@@ -132,9 +144,25 @@ function newerRoomStyle(first, second) {
   return JSON.stringify(first?.pieces) > JSON.stringify(second?.pieces) ? first : second ?? null;
 }
 
-export function saveRoomStyle(state, pieces, now = Date.now()) {
-  const updated = Math.max(now, (state.roomStyle?.updated ?? -1) + 1);
-  return { ...state, roomStyle: { updated, pieces: readDecor(pieces) } };
+export function saveRoomStyle(state, pieces, now = Date.now(), room = 'studio', bed) {
+  const key = room === 'corner' ? 'cornerStyle' : 'roomStyle';
+  const updated = Math.max(now, (state[key]?.updated ?? -1) + 1);
+  return { ...state, [key]: { updated, pieces: readDecor(pieces), bed: readBed(bed ?? state[key]?.bed) } };
+}
+
+function readActiveRoom(value) {
+  return validTime(value?.updated) && ['studio', 'corner'].includes(value.id) ? { updated: value.updated, id: value.id } : null;
+}
+
+function newerActiveRoom(first, second) {
+  const delta = (first?.updated ?? -1) - (second?.updated ?? -1);
+  if (delta) return delta > 0 ? first : second;
+  return first?.id === 'corner' ? first : second ?? null;
+}
+
+export function chooseRoom(state, id, now = Date.now()) {
+  if (!['studio', 'corner'].includes(id) || id === (state.activeRoom?.id ?? 'studio')) return state;
+  return { ...state, activeRoom: { id, updated: Math.max(now, (state.activeRoom?.updated ?? -1) + 1) } };
 }
 
 function validKeepsake(item) {

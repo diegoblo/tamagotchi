@@ -1,4 +1,4 @@
-import { paintCat, spritesReady } from './art.js?v=18';
+import { paintCat, spritesReady } from './art.js?v=25';
 
 export const basketSpot = { x: 25, bottom: 8 };
 
@@ -25,6 +25,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
 
   const view = () => room.ownerDocument.defaultView;
   const reduced = () => view().matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bed = () => ({ x: Number(room.dataset.bedX ?? basketSpot.x), bottom: Number(room.dataset.bedBottom ?? basketSpot.bottom) });
   const draw = () => {
     paintCat(canvas, stage, { pose, facing });
     paintedFacing = facing;
@@ -164,7 +165,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
   }
 
   function settleNap() {
-    place(basketSpot);
+    place(bed());
     facing = 1;
     nap = { until: Date.now() + 22_000 };
     announceNap('asleep');
@@ -176,9 +177,10 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
     clearPlan();
     nap = { until: 0 };
     announceNap('settling');
-    const duration = clamp(Math.abs(position.x - basketSpot.x) * 23, 390, 1420);
+    const destination = bed();
+    const duration = clamp(Math.abs(position.x - destination.x) * 23, 390, 1420);
     if (reduced()) settleNap();
-    else walk(basketSpot, duration, settleNap);
+    else walk(destination, duration, settleNap);
   }
 
   function reconnect() {

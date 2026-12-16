@@ -1,5 +1,5 @@
-import { DECOR_LIMIT } from './game.js?v=18';
-import { decorCatalog, decorDepth, decorThumbnail, decorWidth, starterDecor } from './decor-art.js?v=18';
+import { DECOR_LIMIT } from './game.js?v=25';
+import { decorCatalog, decorDepth, decorThumbnail, decorWidth, starterCorner, starterDecor } from './decor-art.js?v=25';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const position = (x, y) => ({ x: Math.round(clamp(x, 3, 97) * 10) / 10, y: Math.round(clamp(y, 9, 97) * 10) / 10 });
@@ -8,7 +8,7 @@ function christmas(date = new Date()) {
   return date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() <= 6);
 }
 
-export function mountDecorEditor(device, { read, save, beforeOpen }) {
+export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed, save, beforeOpen, afterClose }) {
   const document = device.ownerDocument;
   const get = (id) => device.querySelector(`#${id}`);
   const room = get('room');
@@ -21,14 +21,31 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
   const undo = get('decor-undo');
   const smaller = get('decor-smaller');
   const larger = get('decor-larger');
+  const view = get('decor-view');
   const nodes = new Map();
+  const bedButton = document.createElement('button');
+  bedButton.type = 'button';
+  bedButton.className = 'decor-object decor-bed';
+  bedButton.dataset.piece = 'bed';
+  bedButton.setAttribute('aria-label', 'Cama de Nolan');
+  layer.append(bedButton);
   const history = [];
   let editing = false;
+  let editingRoom;
   let group = 'furniture';
   let draft = null;
+  let bed;
   let selected;
   let dragging;
+  let catalogDrag;
   let serial = 0;
+  const selectedPiece = () => selected === 'bed' ? bed : draft?.find(({ id }) => id === selected);
+
+  function showBed(piece) {
+    previewBed(piece);
+    bedButton.style.left = `${piece.x}%`;
+    bedButton.style.top = `${piece.y}%`;
+  }
 
   function applyPosition(button, piece) {
     button.style.left = `${piece.x}%`;
@@ -39,11 +56,17 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
   }
 
   function focusPiece() {
-    nodes.get(selected)?.focus({ preventScroll: true });
+    (selected === 'bed' ? bedButton : nodes.get(selected))?.focus({ preventScroll: true });
   }
 
   function render() {
-    const pieces = editing ? draft : read();
+    const scene = editingRoom ?? activeRoom();
+    const pieces = (editing ? draft : read(scene)) ?? (scene === 'corner' ? starterCorner : null);
+    room.dataset.scene = scene;
+    get('room-choice').value = scene;
+    bedButton.hidden = !editing;
+    bedButton.setAttribute('aria-pressed', String(editing && selected === 'bed'));
+    showBed(editing ? bed : readBed(scene));
     room.classList.toggle('customized', pieces !== null);
     for (const [id, button] of nodes) {
       if (pieces?.some((piece) => piece.id === id)) continue;
@@ -60,37 +83,63 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
         button.type = 'button';
         button.dataset.piece = piece.id;
         button.setAttribute('aria-label', item.label);
-        button.append(decorThumbnail(document, piece.type));
+        const handle = document.createElement('span');
+        handle.className = 'decor-resize';
+        handle.setAttribute('aria-hidden', 'true');
+        const angles = document.createElement('span');
+        angles.className = 'decor-piece-angles';
+        angles.setAttribute('aria-hidden', 'true');
+        for (const [direction, glyph, name] of [
+          ['rotate', '↻', 'Girar mueble'], ['flip', '⇆', 'Invertir mueble'],
+          ['bring-front', '↑', 'Traer al frente'], ['send-back', '↓', 'Enviar al fondo']
+        ]) {
+          const control = document.createElement('span');
+          control.dataset.pieceView = direction;
+          control.title = name;
+          control.textContent = glyph;
+          angles.append(control);
+        }
+        button.append(handle, angles);
         nodes.set(piece.id, button);
         layer.append(button);
       }
+      const spriteKey = piece.view ?? 'default';
+      if (button.dataset.view !== spriteKey) {
+        button.querySelector('canvas')?.remove();
+        button.prepend(decorThumbnail(document, piece.type, piece.view));
+        button.dataset.view = spriteKey;
+      }
       button.disabled = !editing;
       button.setAttribute('aria-pressed', String(editing && piece.id === selected));
+      button.querySelector('[data-piece-view="flip"]').classList.toggle('current', piece.flip);
       applyPosition(button, piece);
     }
     if (!editing) return;
-    const piece = draft?.find(({ id }) => id === selected);
+    const piece = selectedPiece();
     selection.hidden = !piece;
     if (piece) {
-      get('decor-selected-name').textContent = decorCatalog[piece.type]?.label ?? '';
+      get('decor-selected-name').textContent = selected === 'bed' ? 'Cama de Nolan' : decorCatalog[piece.type]?.label ?? '';
+      selection.classList.toggle('bed-selected', selected === 'bed');
       smaller.disabled = piece.scale <= .55;
       larger.disabled = piece.scale >= 1.65;
+      view.value = piece.flip ? 'flip' : piece.view ?? (piece.type === 'stool' ? 'rear' : 'front');
     }
     undo.disabled = !history.length;
   }
 
   function remember() {
-    history.push({ draft, selected });
+    history.push({ draft, selected, bed });
     if (history.length > 30) history.shift();
   }
 
   function replacePiece(piece) {
-    draft = draft.map((item) => item.id === piece.id ? piece : item);
+    if (piece.id === 'bed') bed = { id: 'bed', x: clamp(piece.x, 14, 86), y: clamp(piece.y, 62, 97) };
+    else draft = draft.map((item) => item.id === piece.id ? piece : item);
     render();
   }
 
   function adjust(changes) {
-    const piece = draft?.find(({ id }) => id === selected);
+    const piece = selectedPiece();
     if (!piece) return;
     remember();
     replacePiece({ ...piece, ...changes(piece) });
@@ -127,7 +176,7 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
       }));
   }
 
-  function add(type) {
+  function add(type, placement) {
     if ((draft?.length ?? 0) >= DECOR_LIMIT) {
       status.textContent = `El cuarto admite hasta ${DECOR_LIMIT} piezas. Quita una para añadir otra.`;
       return;
@@ -135,9 +184,9 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
     remember();
     const item = decorCatalog[type];
     const count = draft?.length ?? 0;
-    const y = ['wreath', 'lights', 'stocking', 'garland', 'painting', 'shelf'].includes(type) ? 41 : 78;
+    const y = ['wreath', 'lights', 'stocking', 'garland', 'painting', 'shelf', 'oval-mirror'].includes(type) ? 41 : 78;
     const id = globalThis.crypto?.randomUUID?.() ?? `decor-${Date.now()}-${serial++}`;
-    draft = [...(draft ?? []), { id, type, x: 50 + (count % 3 - 1) * 8, y, scale: 1, flip: false }];
+    draft = [...(draft ?? []), { id, type, ...(placement ?? { x: 50 + (count % 3 - 1) * 8, y }), scale: 1, flip: false }];
     selected = id;
     status.textContent = `${item.label} en el cuarto.`;
     render();
@@ -147,25 +196,33 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
   function begin() {
     beforeOpen();
     editing = true;
-    draft = read() ?? starterDecor;
+    editingRoom = activeRoom();
+    bed = { id: 'bed', ...readBed(editingRoom) };
+    get('room-choice').disabled = true;
+    draft = read(editingRoom) ?? (editingRoom === 'corner' ? starterCorner : starterDecor);
     history.length = 0;
     selected = undefined;
     status.textContent = '';
     device.classList.add('decorating');
     trigger.setAttribute('aria-expanded', 'true');
     editor.hidden = false;
-    chooseGroup(group);
+    chooseGroup(editingRoom === 'corner' ? 'corner' : group === 'corner' ? 'furniture' : group);
     render();
   }
 
   function finish(commit) {
     if (!editing) return;
     if (dragging) endDrag(false);
+    if (catalogDrag) endCatalogDrag(false);
+    const scene = editingRoom;
+    editingRoom = undefined;
     editing = false;
+    get('room-choice').disabled = false;
     trigger.setAttribute('aria-expanded', 'false');
     device.classList.remove('decorating');
     editor.hidden = true;
-    if (commit) save(draft);
+    afterClose();
+    if (commit) save(draft, scene, bed);
     render();
     trigger.focus({ preventScroll: true });
   }
@@ -178,7 +235,8 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
     if (moved && commit) {
       remember();
       replacePiece(moved);
-    } else applyPosition(button, piece);
+    } else if (piece.id === 'bed') showBed(piece);
+    else applyPosition(button, piece);
   }
 
   trigger.classList.toggle('season-active', christmas());
@@ -190,11 +248,80 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
   });
   catalog.onclick = (event) => {
     const tile = event.target.closest('[data-decor-type]');
-    if (tile) add(tile.dataset.decorType);
+    if (tile && event.detail === 0) add(tile.dataset.decorType);
+  };
+  function endCatalogDrag(commit) {
+    const { tile, pointer, ghost, x, y, frame } = catalogDrag;
+    catalogDrag = undefined;
+    document.defaultView.cancelAnimationFrame(frame);
+    if (tile.hasPointerCapture(pointer)) tile.releasePointerCapture(pointer);
+    ghost?.remove();
+    const bounds = layer.getBoundingClientRect();
+    if (commit && ghost && x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom) {
+      add(tile.dataset.decorType, position(100 * (x - bounds.left) / bounds.width, 100 * (y - bounds.top) / bounds.height));
+    }
+  }
+  function scrollDuringDrag() {
+    if (!catalogDrag?.ghost) return;
+    const window = document.defaultView;
+    const y = catalogDrag.y;
+    if (y < 65) window.scrollBy(0, -8);
+    else if (y > window.innerHeight - 65) window.scrollBy(0, 8);
+    catalogDrag.frame = window.requestAnimationFrame(scrollDuringDrag);
+  }
+  catalog.onpointerdown = (event) => {
+    const tile = event.target.closest('[data-decor-type]');
+    if (!tile || event.button !== 0 || catalogDrag) return;
+    catalogDrag = { tile, pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    tile.setPointerCapture(event.pointerId);
+  };
+  catalog.onpointermove = (event) => {
+    if (catalogDrag?.pointer !== event.pointerId) return;
+    if (!catalogDrag.ghost) {
+      if (Math.hypot(event.clientX - catalogDrag.x, event.clientY - catalogDrag.y) < 5) return;
+      const ghost = decorThumbnail(document, catalogDrag.tile.dataset.decorType);
+      ghost.className = 'decor-drag-preview';
+      document.body.append(ghost);
+      catalogDrag.ghost = ghost;
+      scrollDuringDrag();
+    }
+    catalogDrag.x = event.clientX;
+    catalogDrag.y = event.clientY;
+    catalogDrag.ghost.style.left = `${event.clientX}px`;
+    catalogDrag.ghost.style.top = `${event.clientY}px`;
+  };
+  catalog.onpointerup = (event) => {
+    if (catalogDrag?.pointer !== event.pointerId) return;
+    catalogDrag.x = event.clientX;
+    catalogDrag.y = event.clientY;
+    endCatalogDrag(true);
+  };
+  catalog.onlostpointercapture = (event) => {
+    if (catalogDrag?.pointer === event.pointerId) endCatalogDrag(false);
   };
   smaller.onclick = () => adjust((piece) => ({ scale: Math.max(.55, piece.scale - .15) }));
   larger.onclick = () => adjust((piece) => ({ scale: Math.min(1.65, piece.scale + .15) }));
-  get('decor-flip').onclick = () => adjust((piece) => ({ flip: !piece.flip }));
+  function setView(direction) {
+    adjust((piece) => direction === 'flip'
+      ? { flip: !piece.flip }
+      : { view: direction, flip: false });
+  }
+  function rotatePiece() {
+    const piece = selectedPiece();
+    const views = ['front', 'angle', 'rear'];
+    const current = piece.view ?? (piece.type === 'stool' ? 'rear' : 'front');
+    setView(views[(views.indexOf(current) + 1) % views.length]);
+  }
+  function reorderPiece(front) {
+    if (selected === 'bed' || !selectedPiece()) return;
+    const depths = draft.filter(({ id }) => id !== selected).map(decorDepth);
+    const depth = front ? Math.max(100, ...depths) + 1 : Math.min(0, ...depths) - 1;
+    adjust(() => ({ layer: depth }));
+    status.textContent = front ? 'Pieza al frente.' : 'Pieza al fondo.';
+  }
+  view.onchange = () => setView(view.value);
+  get('decor-bring-front').onclick = () => reorderPiece(true);
+  get('decor-send-back').onclick = () => reorderPiece(false);
   get('decor-remove').onclick = removePiece;
   function replaceRoom(pieces, text) {
     remember();
@@ -204,36 +331,45 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
     render();
   }
   get('decor-empty').onclick = () => replaceRoom([], 'Cuarto despejado.');
-  get('decor-original').onclick = () => replaceRoom(null, 'Cuarto original en vista previa.');
+  get('decor-original').onclick = () => replaceRoom(editingRoom === 'corner' ? starterCorner : null, 'Decoración original en vista previa.');
   undo.onclick = () => {
     const previous = history.pop();
     if (!previous) return;
-    ({ draft, selected } = previous);
+    ({ draft, selected, bed } = previous);
     status.textContent = 'Cambio deshecho.';
     render();
   };
 
   layer.addEventListener('pointerdown', (event) => {
-    if (!editing || event.button !== 0 || dragging) return;
+    if (!editing || event.button !== 0 || dragging || event.target.closest('[data-piece-view]')) return;
     const button = event.target.closest('[data-piece]');
     if (!button) return;
-    const piece = draft?.find(({ id }) => id === button.dataset.piece);
+    const piece = button.dataset.piece === 'bed' ? bed : draft?.find(({ id }) => id === button.dataset.piece);
     if (!piece) return;
     selected = piece.id;
-    dragging = { piece, button, pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    dragging = { piece, button, pointer: event.pointerId, x: event.clientX, y: event.clientY,
+      resizing: event.target.matches('.decor-resize'), width: button.offsetWidth, height: button.offsetHeight };
     button.setPointerCapture(event.pointerId);
     render();
   });
 
   layer.addEventListener('pointermove', (event) => {
     if (dragging?.pointer !== event.pointerId) return;
-    const { piece, button, x, y } = dragging;
+    const { piece, button, x, y, resizing, width, height } = dragging;
     if (!dragging.moved && Math.hypot(event.clientX - x, event.clientY - y) < 3) return;
     const bounds = layer.getBoundingClientRect();
     layer.classList.add('dragging');
-    dragging.moved = { ...piece, ...position(piece.x + 100 * (event.clientX - x) / bounds.width,
-      piece.y + 100 * (event.clientY - y) / bounds.height) };
-    applyPosition(button, dragging.moved);
+    const dx = event.clientX - x;
+    const dy = event.clientY - y;
+    if (resizing) {
+      const factor = 1 + (dx * width / 2 - dy * height) / ((width / 2) ** 2 + height ** 2);
+      dragging.moved = { ...piece, scale: clamp(piece.scale * factor, .55, 1.65) };
+    } else dragging.moved = { ...piece, ...position(piece.x + 100 * dx / bounds.width, piece.y + 100 * dy / bounds.height) };
+    if (piece.id === 'bed') {
+      dragging.moved.x = clamp(dragging.moved.x, 14, 86);
+      dragging.moved.y = clamp(dragging.moved.y, 62, 97);
+      showBed(dragging.moved);
+    } else applyPosition(button, dragging.moved);
   });
   layer.addEventListener('pointerup', (event) => {
     if (dragging?.pointer === event.pointerId) endDrag(true);
@@ -247,7 +383,12 @@ export function mountDecorEditor(device, { read, save, beforeOpen }) {
     const button = event.target.closest('[data-piece]');
     if (button) {
       selected = button.dataset.piece;
-      render();
+      const control = event.target.closest('[data-piece-view]');
+      if (control?.dataset.pieceView === 'rotate') rotatePiece();
+      else if (control?.dataset.pieceView === 'bring-front') reorderPiece(true);
+      else if (control?.dataset.pieceView === 'send-back') reorderPiece(false);
+      else if (control) setView(control.dataset.pieceView);
+      else render();
       return;
     }
     if (event.target !== layer) return;

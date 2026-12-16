@@ -1,5 +1,5 @@
-import { icon } from './art.js?v=18';
-import { launchVelocity, startBall, stepBall } from './ball-physics.js?v=18';
+import { icon } from './art.js?v=25';
+import { launchVelocity, startBall, stepBall } from './ball-physics.js?v=25';
 
 const foods = {
   salmon: { label: 'Salmón', icon: 'fish', color: '#ffc0aa', reaction: '¡El salmón le ha encantado a Nolan!' },

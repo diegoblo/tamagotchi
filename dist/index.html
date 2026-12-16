@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=18">
-  <script type="module" src="./app.js?v=18"></script>
+  <link rel="stylesheet" href="./styles.css?v=25">
+  <script type="module" src="./app.js?v=25"></script>
 </head>
 <body>
   <header class="topbar">
@@ -43,7 +43,7 @@
         <section id="device" aria-label="Cuida de Nolan">
           <div class="console">
             <div class="console-head">
-              <span><i></i> EL CUARTO DE NOLAN</span>
+              <span><i></i><select id="room-choice" class="room-choice" aria-label="Habitación"><option value="studio">Estudio de Nolan</option><option value="corner">Rincón de Tania</option></select></span>
               <span id="stage-badge" class="stage-badge">Bebé</span>
               <button id="decorate" class="button decorate-trigger" type="button" aria-expanded="false" aria-controls="decor-editor"><span data-icon="artwork"></span><span>Decorar</span></button>
               <button id="floating-sound" class="icon-button mini-close" type="button" aria-label="Activar música" aria-pressed="false" title="Música"><span data-icon="muted"></span></button>
@@ -52,6 +52,7 @@
             <div class="room" id="room">
               <img src="./assets/cuarto-dia.jpg" class="backdrop" id="backdrop" alt="" draggable="false">
               <img src="./assets/cuarto-decorable.jpg" class="backdrop decor-backdrop" alt="" draggable="false">
+              <img src="./assets/rincon-tania.jpg" class="backdrop corner-backdrop" alt="" draggable="false">
               <div id="room-shade" class="room-shade"></div>
               <div id="decor-layer" class="decor-layer" aria-label="Objetos del cuarto"></div>
               <span class="room-clock" id="room-clock"><span id="clock-icon" data-icon="sun"></span> <span id="clock">En casa</span></span>
@@ -91,19 +92,22 @@
                 <button id="decor-save" class="button primary" type="button">Guardar cuarto</button>
               </div>
             </div>
-            <p class="decor-hint" id="decor-hint">Elige una pieza y arrástrala a tu gusto. También puedes tocar el lugar donde quieres ponerla o moverla con las flechas.</p>
+            <p class="decor-hint" id="decor-hint">Arrastra una pieza del catálogo al cuarto. Tira de su esquina para cambiar el tamaño. Puedes usar Intro y las flechas con el teclado.</p>
             <div id="decor-selection" class="decor-selection" hidden>
               <strong id="decor-selected-name"></strong>
               <div class="decor-actions">
                 <button id="decor-smaller" class="icon-button" type="button" aria-label="Hacer más pequeño" title="Hacer más pequeño">−</button>
                 <button id="decor-larger" class="icon-button" type="button" aria-label="Hacer más grande" title="Hacer más grande">+</button>
-                <button id="decor-flip" class="button" type="button">Voltear</button>
+                <select id="decor-view" class="button" aria-label="Vista del mueble"><option value="front">De frente</option><option value="flip">Invertido</option><option value="rear">De espaldas</option><option value="angle">Tres cuartos</option></select>
+                <button id="decor-bring-front" class="icon-button" type="button" aria-label="Traer al frente" title="Traer al frente">↑</button>
+                <button id="decor-send-back" class="icon-button" type="button" aria-label="Enviar al fondo" title="Enviar al fondo">↓</button>
                 <button id="decor-remove" class="button" type="button">Quitar</button>
               </div>
             </div>
             <div class="decor-filters" aria-label="Colecciones del catálogo">
               <button class="button" type="button" data-decor-group="furniture" aria-pressed="true">Muebles</button>
               <button class="button" type="button" data-decor-group="accents" aria-pressed="false">Detalles</button>
+              <button class="button" type="button" data-decor-group="corner" aria-pressed="false">Rincón de Tania</button>
               <button class="button winter-filter" type="button" data-decor-group="winter" aria-pressed="false"><span data-icon="sparkle"></span>Navidad</button>
             </div>
             <p id="decor-season" class="decor-season" hidden>Navidad en casa · del 1 de diciembre al 6 de enero</p>
@@ -154,6 +158,10 @@
           <span class="growth-icon" data-icon="sprout"></span>
           <div id="growth-status"><h2 id="growth-title">Acomodándose</h2>
             <p id="growth-hint">Sus primeros cuidados le ayudan a crecer.</p></div>
+          <div class="growth-levels">
+            <ol id="growth-stages" aria-label="Etapas de crecimiento"></ol>
+            <progress id="growth-progress" aria-label="Progreso de crecimiento"></progress>
+          </div>
         </section>
         <section class="panel album-panel">
           <button type="button" class="album-trigger" data-dialog="album">
@@ -161,6 +169,10 @@
             <span><strong>Álbum de Polaroids</strong><small id="album-count">Guarda su primera foto</small></span>
             <span class="album-open" data-icon="chevron"></span>
           </button>
+        </section>
+        <section id="decor-carrier" class="panel decor-carrier" hidden aria-label="Nolan espera en su transportín">
+          <div class="carrier-scene"><img src="./assets/transportin.png" alt=""><canvas id="carrier-cat" width="96" height="96" aria-hidden="true"></canvas><span class="carrier-door" aria-hidden="true"></span><span class="carrier-paw" aria-hidden="true"></span></div>
+          <p>Nolan espera a que termines de decorar.</p>
         </section>
       </aside>
     </div>

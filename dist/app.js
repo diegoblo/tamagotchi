@@ -1,13 +1,14 @@
-import { care, DRAWING_COUNT, DRAWING_LIMIT, growthMood, hangOnDesk, litterStatus, mergeSaves, meter, needs, progress, readSave, saveDrawing, saveRoomStyle, stages, startLitter, visitVet } from './game.js?v=18';
-import { icon, paintBasket, paintLitter, spritesReady } from './art.js?v=18';
-import { setMusicMood, toggleMusic } from './music.js?v=18';
-import { mountRoomCare } from './room-care.js?v=18';
-import { mountPetMotion } from './pet-motion.js?v=18';
-import { mountCloud } from './cloud.js?v=18';
-import { roomFrame, roomTime } from './lighting.js?v=18';
-import { mountFlight } from './flight.js?v=18';
-import { makePolaroid, photoDate } from './polaroid.js?v=18';
-import { mountDecorEditor } from './decor-editor.js?v=18';
+import { care, chooseRoom, DRAWING_COUNT, DRAWING_LIMIT, growthMood, hangOnDesk, litterStatus, mergeSaves, meter, needs, progress, readSave, saveDrawing, saveRoomStyle, stages, startLitter, visitVet } from './game.js?v=25';
+import { icon, paintBasket, paintCat, paintLitter, spritesReady } from './art.js?v=25';
+import { setMusicMood, toggleMusic } from './music.js?v=25';
+import { mountRoomCare } from './room-care.js?v=25';
+import { basketSpot, mountPetMotion } from './pet-motion.js?v=25';
+import { mountCloud } from './cloud.js?v=25';
+import { roomFrame, roomTime } from './lighting.js?v=25';
+import { mountFlight } from './flight.js?v=25';
+import { makePolaroid, photoDate } from './polaroid.js?v=25';
+import { mountDecorEditor } from './decor-editor.js?v=25';
+import { starterCorner } from './decor-art.js?v=25';
 
 let floatingWindow;
 const $ = (id) => document.getElementById(id) ?? floatingWindow?.document.getElementById(id);
@@ -22,6 +23,8 @@ const litterBox = $('litter-box');
 const litterLabel = $('litter-status');
 const cleanButton = $('clean');
 const vetButton = $('vet');
+const carrier = $('decor-carrier');
+const carrierCat = $('carrier-cat');
 const themeButton = $('theme');
 const device = $('device');
 const dialog = $('dialog');
@@ -116,13 +119,14 @@ function renderMeter(key, value) {
 }
 
 function render() {
-  const { stage, today } = progress(state);
+  const { stage, today, total } = progress(state);
   const title = stages[stage].title;
   $('save-state').textContent = cloud.code() || storageAvailable ? syncStatus : 'Guardado no disponible';
   badge.textContent = title;
   room.dataset.stage = String(stage);
   pet.setAttribute('aria-label', `Nolan, gato ${title.toLowerCase()}`);
   actor.setStage(stage);
+  if (!carrier.hidden) paintCat(carrierCat, stage);
   const light = roomTime();
   $('clock').textContent = light.time;
   $('room-clock').setAttribute('aria-label', `Hora local ${light.time}. ${light.label}.`);
@@ -156,6 +160,16 @@ function render() {
     $('growth-title').textContent = label;
     $('growth-hint').textContent = hint;
   }
+  const next = stages[stage + 1];
+  const growthProgress = $('growth-progress');
+  growthProgress.max = stages.length - 1;
+  growthProgress.value = next ? stage + (total - stages[stage].day) / (next.day - stages[stage].day) : stage;
+  growthProgress.setAttribute('aria-valuetext', next ? `${title}, avanzando hacia ${next.title.toLowerCase()}` : 'Adulto, todas las etapas completadas');
+  [...$('growth-stages').children].forEach((item, index) => {
+    item.classList.toggle('reached', index <= stage);
+    if (index === stage) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
   const count = state.photos.length;
   $('album-count').textContent = count ? `${count} ${count === 1 ? 'recuerdo' : 'recuerdos'}` : 'Guarda su primera foto';
 }
@@ -196,7 +210,12 @@ function addPhoto(state, date, look) {
     id: keepsakeId(), time: date.getTime(), offset: date.getTimezoneOffset(),
     stage: progress(state, date).stage, look, light: roomTime(date).phase
   };
-  if (state.roomStyle?.pieces) photo.decor = state.roomStyle.pieces;
+  if (state.activeRoom?.id === 'corner') {
+    photo.room = 'corner';
+    photo.decor = state.cornerStyle?.pieces ?? starterCorner;
+  } else if (state.roomStyle?.pieces) photo.decor = state.roomStyle.pieces;
+  const bed = (photo.room === 'corner' ? state.cornerStyle : state.roomStyle)?.bed;
+  if (bed) photo.bed = bed;
   return { ...state, photos: [photo, ...state.photos].slice(0, 18) };
 }
 
@@ -787,14 +806,39 @@ $('floating-meters').innerHTML = Object.entries(meters).map(([key, need]) => `<d
 </div>`).join('');
 
 const decorEditor = mountDecorEditor(device, {
-  read: () => state.roomStyle?.pieces ?? null,
-  save: (pieces) => {
-    change((current) => saveRoomStyle(current, pieces));
+  activeRoom: () => state.activeRoom?.id ?? 'studio',
+  read: (scene) => (scene === 'corner' ? state.cornerStyle : state.roomStyle)?.pieces ?? null,
+  readBed: (scene) => (scene === 'corner' ? state.cornerStyle : state.roomStyle)?.bed ?? { x: basketSpot.x, y: 100 - basketSpot.bottom },
+  previewBed: ({ x, y }) => {
+    room.dataset.bedX = x;
+    room.dataset.bedBottom = 100 - y;
+    const basket = $('nap-basket');
+    basket.style.left = `${x}%`;
+    basket.style.bottom = `${100 - y}%`;
+  },
+  save: (pieces, scene, bed) => {
+    change((current) => saveRoomStyle(current, pieces, Date.now(), scene, bed));
     message('El cuarto se ha guardado.');
   },
-  beforeOpen: () => roomCare.cancel()
+  beforeOpen: () => {
+    roomCare.cancel();
+    actor.hold();
+    carrier.hidden = false;
+    const stage = progress(state).stage;
+    paintCat(carrierCat, stage);
+    void spritesReady.then(() => { if (!carrier.hidden) paintCat(carrierCat, progress(state).stage); });
+  },
+  afterClose: () => {
+    carrier.hidden = true;
+    actor.resume();
+  }
 });
 
+$('growth-stages').replaceChildren(...stages.map(({ title }) => {
+  const item = document.createElement('li');
+  item.textContent = title;
+  return item;
+}));
 fillIcons(document);
 renderTheme();
 systemTheme.addEventListener('change', renderTheme);
@@ -810,6 +854,12 @@ void spritesReady.then(() => {
 });
 
 const roomCare = mountRoomCare(device, feedback, actor, giveCare);
+$('room-choice').onchange = (event) => {
+  roomCare.cancel();
+  const scene = event.target.value;
+  change((current) => chooseRoom(current, scene));
+  message(scene === 'corner' ? 'Nolan está en el rincón de Tania.' : 'Nolan está en su estudio.');
+};
 litterBox.onclick = cleanButton.onclick = cleanRoomLitter;
 vetButton.onclick = takeNolanToVet;
 document.querySelectorAll('[data-dialog]').forEach((button) => {

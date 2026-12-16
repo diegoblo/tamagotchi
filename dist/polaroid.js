@@ -1,7 +1,7 @@
-import { paintBasket, paintCat, spritesReady } from './art.js?v=18';
-import { roomFrame } from './lighting.js?v=18';
-import { basketSpot } from './pet-motion.js?v=18';
-import { paintDecor, prepareDecor } from './decor-art.js?v=18';
+import { paintBasket, paintCat, spritesReady } from './art.js?v=25';
+import { roomFrame } from './lighting.js?v=25';
+import { basketSpot } from './pet-motion.js?v=25';
+import { paintDecor, prepareDecor } from './decor-art.js?v=25';
 
 const marker = {
   '0': 'M5 1C2 1 1 5 1 9s1 6 4 6 4-4 4-8-1-6-4-6Z',
@@ -85,7 +85,8 @@ function paintPhoto(canvas, photo, background) {
   if (Array.isArray(photo.decor)) paintDecor(ctx, photo.decor, { margin, size, crop, left });
   if (photo.look?.pose !== 'sleep') {
     paintBasket(sprite);
-    stamp(sprite, basketSpot.x / 100, basketSpot.bottom / 100);
+    const bed = photo.bed ?? { x: basketSpot.x, y: 100 - basketSpot.bottom };
+    stamp(sprite, bed.x / 100, 1 - bed.y / 100);
   }
   paintCat(sprite, photo.stage, photo.look ?? {});
   stamp(sprite, x, bottom);
@@ -103,7 +104,7 @@ export function makePolaroid(document, photo) {
   canvas.height = 682;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', `Polaroid de Nolan del ${photoDate(photo).replace(/  /, ' a las ')}`);
-  const background = roomFrame(photo.light, Array.isArray(photo.decor));
+  const background = roomFrame(photo.light, Array.isArray(photo.decor), photo.room);
   paintPhoto(canvas, photo, background);
   const ready = Promise.allSettled([spritesReady, background.decode(), prepareDecor(Array.isArray(photo.decor) ? photo.decor : [])])
     .then(() => paintPhoto(canvas, photo, background));

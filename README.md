@@ -10,7 +10,8 @@ Una mascota virtual de escritorio para Tania, inspirada en los Tamagotchi. Cuida
 - El juego incluye un álbum de Polaroids con la fecha y la hora de cada foto, un bloc de dibujo y dos minijuegos, **Sigue la huella** y **Entre nubes**. Puedes guardar hasta cinco dibujos y colgar una Polaroid y un dibujo a la vez sobre el escritorio. Las Polaroids y el lienzo se pueden descargar en PNG.
 - El cuarto cambia con la hora local del dispositivo. Puedes activar o desactivar el modo oscuro desde la barra superior.
 - La música combina cuatro temas originales de lo-fi hip hop con un fundido de siete segundos cada tres minutos. Las siestas tienen su propia música tranquila y respetan el control de silencio.
-- En **Decorar**, puedes arrastrar, ampliar, voltear o quitar piezas de un catálogo con 25 diseños. La colección **Navidad** tiene nueve adornos y se destaca del 1 de diciembre al 6 de enero. Pulsa **Guardar cuarto** para conservar la decoración con tu partida.
+- En **Decorar**, arrastra piezas del catálogo al cuarto y usa la esquina superior derecha para cambiar su tamaño. Puedes elegir una vista de frente, invertida, de espaldas o de tres cuartos. Nolan espera en el transportín debajo del álbum mientras decoras. La colección **Navidad** tiene nueve adornos y se destaca del 1 de diciembre al 6 de enero. Pulsa **Guardar cuarto** para conservar la decoración con tu partida.
+- El selector de habitaciones permite alternar entre el **Estudio de Nolan** y el **Rincón de Tania**, con una decoración guardada por habitación. El rincón incluye un rascador de ramas, plantas, un espejo ovalado y otros objetos inspirados en la foto de Tania.
 
 En Chrome o Edge de escritorio, **Ventana flotante** abre un panel interactivo mediante Document Picture-in-Picture mientras la ventana principal sigue abierta. En Windows, también puedes anclar la PWA con **Win + Ctrl + T** si tienes habilitada la función Siempre visible de PowerToys.
 
@@ -48,6 +49,10 @@ Necesitas Node.js 22.13 o posterior. Ejecuta `npm start` desde la raíz y abre [
 Al actualizar archivos de la PWA, incrementa la versión de la caché en `dist/sw.js` y la de las URLs de los módulos y la hoja de estilos. El guardado del navegador se conserva entre versiones en el mismo origen.
 
 ## Arte
+
+El [transportín lila](dist/assets/transportin.png) se generó con ImageGen como un sprite frontal con la abertura vacía para superponer a Nolan y la rejilla animada. ImageGen también creó vistas [traseras de los muebles](dist/assets/decor-muebles-rear.png) y [de tres cuartos](dist/assets/decor-muebles-angle.png), con el mismo orden y paleta de los catálogos. El encargo se repitió para [Navidad](dist/assets/decor-navidad-rear.png) y [Rincón de Tania](dist/assets/decor-rincon-tania-angle.png).
+
+El [fondo del rincón de Tania](dist/assets/rincon-tania.jpg) y su [catálogo de nueve objetos](dist/assets/decor-rincon-tania.png) se generaron con ImageGen a partir de la foto de referencia. Se pidió un cuarto despejado de paredes crema y suelo oscuro, y una hoja de sprites transparentes con el rascador de dos nidos, el ficus, la monstera, el taburete, la alfombra, el espejo, la cesta, el tronco de sisal y el nido de mimbre.
 
 El [cuarto despejado](dist/assets/cuarto-decorable.jpg) y los catálogos de [muebles y detalles](dist/assets/decor-muebles.png) y [Navidad](dist/assets/decor-navidad.png) se generaron con ImageGen. Los encargos fueron despejar el cuarto conservando la ventana, las cortinas, la pared y el suelo, y crear dos hojas de sprites transparentes en pixel art con 16 muebles y detalles y nueve adornos navideños. La [silla de escritorio](dist/assets/silla-escritorio.png) usa un sprite de la misma silla vista desde atrás, con el respaldo por delante del cojín lila.
 
