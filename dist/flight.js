@@ -1,4 +1,4 @@
-import { paintCat, spritesReady } from './art.js?v=17';
+import { paintCat, spritesReady } from './art.js?v=18';
 
 const W = 360;
 const H = 214;

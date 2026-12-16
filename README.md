@@ -49,7 +49,7 @@ Al actualizar archivos de la PWA, incrementa la versión de la caché en `dist/s
 
 ## Arte
 
-El [cuarto despejado](dist/assets/cuarto-decorable.jpg) y los catálogos de [muebles y detalles](dist/assets/decor-muebles.png) y [Navidad](dist/assets/decor-navidad.png) se generaron con ImageGen. Los encargos fueron despejar el cuarto conservando la ventana, las cortinas, la pared y el suelo, y crear dos hojas de sprites transparentes en pixel art con 16 muebles y detalles y nueve adornos navideños.
+El [cuarto despejado](dist/assets/cuarto-decorable.jpg) y los catálogos de [muebles y detalles](dist/assets/decor-muebles.png) y [Navidad](dist/assets/decor-navidad.png) se generaron con ImageGen. Los encargos fueron despejar el cuarto conservando la ventana, las cortinas, la pared y el suelo, y crear dos hojas de sprites transparentes en pixel art con 16 muebles y detalles y nueve adornos navideños. La [silla de escritorio](dist/assets/silla-escritorio.png) usa un sprite de la misma silla vista desde atrás, con el respaldo por delante del cojín lila.
 
 La imagen del cuarto se generó con ImageGen. El encargo fue crear un loft de artista al atardecer en pixel art de 16 bits, con ventanal, una alfombra para Nolan y un escritorio con consola portátil, tableta de dibujo, auriculares y cámara instantánea. Los [cuatro sprites](dist/assets/nolan.png) también se generaron con ImageGen, usando la foto de Nolan como referencia. El encargo fue conservar su pelaje naranja atigrado y blanco, la franja del hocico y los ojos verde avellana en cuatro edades, con la misma pose sentada en pixel art y fondo transparente. Los iconos y la música se dibujan o sintetizan en el código del juego.
 

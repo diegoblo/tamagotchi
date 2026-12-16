@@ -1,7 +1,7 @@
-import { paintBasket, paintCat, spritesReady } from './art.js?v=17';
-import { roomFrame } from './lighting.js?v=17';
-import { basketSpot } from './pet-motion.js?v=17';
-import { paintDecor, prepareDecor } from './decor-art.js?v=17';
+import { paintBasket, paintCat, spritesReady } from './art.js?v=18';
+import { roomFrame } from './lighting.js?v=18';
+import { basketSpot } from './pet-motion.js?v=18';
+import { paintDecor, prepareDecor } from './decor-art.js?v=18';
 
 const marker = {
   '0': 'M5 1C2 1 1 5 1 9s1 6 4 6 4-4 4-8-1-6-4-6Z',

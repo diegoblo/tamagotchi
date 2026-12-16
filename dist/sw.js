@@ -1,10 +1,10 @@
-const CACHE = 'nolan-pocket-17';
+const CACHE = 'nolan-pocket-18';
 const ASSETS = [
-  './', './index.html', './styles.css?v=17', './app.js?v=17', './game.js?v=17', './art.js?v=17',
-  './room-care.js?v=17', './pet-motion.js?v=17', './ball-physics.js?v=17', './music.js?v=17', './cloud.js?v=17', './lighting.js?v=17', './flight.js?v=17', './polaroid.js?v=17',
+  './', './index.html', './styles.css?v=18', './app.js?v=18', './game.js?v=18', './art.js?v=18',
+  './room-care.js?v=18', './pet-motion.js?v=18', './ball-physics.js?v=18', './music.js?v=18', './cloud.js?v=18', './lighting.js?v=18', './flight.js?v=18', './polaroid.js?v=18',
   './manifest.webmanifest', './assets/cuarto.jpg', './assets/cuarto-dia.jpg', './assets/cuarto-noche.jpg', './assets/nolan.png', './assets/nolan-movimiento.png', './assets/nolan-cestita.png', './assets/icon-192.png',
-  './assets/icon-512.png', './assets/icon-maskable.png', './decor-editor.js?v=17', './decor-art.js?v=17',
-  './assets/cuarto-decorable.jpg', './assets/decor-muebles.png', './assets/decor-navidad.png'
+  './assets/icon-512.png', './assets/icon-maskable.png', './decor-editor.js?v=18', './decor-art.js?v=18',
+  './assets/cuarto-decorable.jpg', './assets/decor-muebles.png', './assets/decor-navidad.png', './assets/silla-escritorio.png'
 ];
 const URLS = new Set(ASSETS.map((asset) => new URL(asset, self.registration.scope).href));
 

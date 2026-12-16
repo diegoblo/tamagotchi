@@ -6,7 +6,7 @@ const furniture = [
   ['desk', 'Escritorio de madera', 33], ['chair', 'Sillón lila', 18],
   ['bookcase', 'Librería', 16], ['sideboard', 'Cómoda rosa', 21],
   ['rug', 'Alfombra lavanda', 40], ['pouf', 'Puf de menta', 14],
-  ['stool', 'Silla de madera', 12], ['mirror', 'Espejo de pie', 11],
+  ['stool', 'Silla de escritorio', 12], ['mirror', 'Espejo de pie', 11],
   ['monstera', 'Monstera', 13], ['hortensia', 'Hortensias', 13],
   ['lamp', 'Lámpara de pie', 10], ['books', 'Pila de libros', 10],
   ['painting', 'Cuadro del atardecer', 13], ['shelf', 'Estante con libros', 19],
@@ -22,7 +22,8 @@ export const decorCatalog = Object.fromEntries([...furniture, ...winter].map(([t
   const isWinter = index >= furniture.length;
   return [type, {
     label, width, group: isWinter ? 'winter' : index < 8 ? 'furniture' : 'accents',
-    atlas: isWinter ? 'winter' : 'furniture', cell: isWinter ? index - furniture.length : index
+    atlas: type === 'stool' ? 'deskChair' : isWinter ? 'winter' : 'furniture',
+    cell: type === 'stool' ? 0 : isWinter ? index - furniture.length : index
   }];
 }));
 
@@ -34,6 +35,7 @@ export const starterDecor = [
 
 const atlases = {
   furniture: { path: './assets/decor-muebles.png', columns: 4 },
+  deskChair: { path: './assets/silla-escritorio.png', columns: 1 },
   winter: { path: './assets/decor-navidad.png', columns: 3 }
 };
 const frames = new Map();

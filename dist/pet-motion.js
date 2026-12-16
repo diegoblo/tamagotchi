@@ -1,4 +1,4 @@
-import { paintCat, spritesReady } from './art.js?v=17';
+import { paintCat, spritesReady } from './art.js?v=18';
 
 export const basketSpot = { x: 25, bottom: 8 };
 
