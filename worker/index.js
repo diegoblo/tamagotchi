@@ -1,7 +1,7 @@
 // readSave, mergeSaves and SITE_FILES are supplied by the build.
 const SAVE_PATH = '/api/partida';
 const CODE = /^Bearer [23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{20}$/;
-const LIMIT = 850_000;
+const LIMIT = 1_300_000;
 const encoder = new TextEncoder();
 
 function json(data, status = 200) {

@@ -1,5 +1,5 @@
-import { icon } from './art.js?v=9';
-import { launchVelocity, startBall, stepBall } from './ball-physics.js?v=9';
+import { icon } from './art.js?v=17';
+import { launchVelocity, startBall, stepBall } from './ball-physics.js?v=17';
 
 const foods = {
   salmon: { label: 'Salmón', icon: 'fish', color: '#ffc0aa', reaction: '¡El salmón le ha encantado a Nolan!' },
@@ -10,6 +10,7 @@ const tools = {
   food: { hint: 'Elige un bocado y llévaselo a Nolan.', target: 'Darle comida a Nolan' },
   play: { hint: 'Agarra la pelota, mueve y suelta para lanzarla.', target: 'Lanzar la pelota' },
   love: { hint: 'Desliza la mano sobre Nolan para acariciarlo.', target: 'Acariciar a Nolan' },
+  brush: { hint: 'Desliza el cepillo sobre el pelaje de Nolan.', target: 'Cepillar a Nolan' },
   rest: { hint: 'Toca la cestita para acostar a Nolan.', target: 'Acostar a Nolan en su cestita' }
 };
 const between = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -31,12 +32,11 @@ export function mountRoomCare(device, feedback, actor, onCare) {
   let food;
   let samples = [];
   let lastStroke;
-  let strokes = 0;
   let locked = false;
-  let timer;
   let frame;
   let frameWindow;
   let sparkle;
+  const grooming = () => active === 'love' || active === 'brush';
 
   tray.innerHTML = Object.entries(foods).map(([id, choice]) => `<button type="button" class="food-choice"
     data-food="${id}" style="--food-tone:${choice.color}" aria-pressed="false">
@@ -95,7 +95,6 @@ export function mountRoomCare(device, feedback, actor, onCare) {
     const button = buttons.find(({ dataset }) => dataset.care === active);
     release();
     active = undefined;
-    clearTimeout(timer);
     clearBall();
     sparkle?.cancel();
     actor.resume();
@@ -112,6 +111,10 @@ export function mountRoomCare(device, feedback, actor, onCare) {
     onCare(key, details);
   }
 
+  function finishGrooming() {
+    complete(active === 'brush' ? { message: 'Nolan ronronea con el cepillado. ¡Le encanta!' } : undefined);
+  }
+
   function chooseFood(next, focus = false) {
     food = next;
     const item = foods[next];
@@ -124,9 +127,9 @@ export function mountRoomCare(device, feedback, actor, onCare) {
   }
 
   function stroke(point) {
+    const first = !lastStroke;
     const direction = lastStroke ? point.x - lastStroke.x : 0;
     lastStroke = point;
-    strokes += 1;
     actor.previewPetting(direction);
     prop.innerHTML = icon('heart');
     place(prop, point);
@@ -136,13 +139,7 @@ export function mountRoomCare(device, feedback, actor, onCare) {
       { opacity: 1, translate: '0px 0px', scale: .85 },
       { opacity: 0, translate: '0px -24px', scale: 1.15 }
     ], { duration: 380, fill: 'forwards' });
-    if (strokes === 4) {
-      locked = true;
-      pointer.hidden = true;
-      timer = setTimeout(complete, 280);
-      return;
-    }
-    feedback.textContent = strokes === 1 ? 'Se inclina hacia tu mano.' : '¡Está ronroneando!';
+    feedback.textContent = first && active === 'love' ? 'Se inclina hacia tu mano.' : '¡Está ronroneando!';
   }
 
   function showBall(ball) {
@@ -193,11 +190,11 @@ export function mountRoomCare(device, feedback, actor, onCare) {
     frame = frameWindow.requestAnimationFrame(tick);
   }
 
-  function collect(point) {
+  function collect() {
     if (active === 'food' && food) {
       complete({ message: foods[food].reaction });
-    } else if (active === 'love') {
-      stroke(point);
+    } else if (grooming()) {
+      finishGrooming();
     } else if (active === 'rest') {
       complete();
     }
@@ -219,7 +216,6 @@ export function mountRoomCare(device, feedback, actor, onCare) {
     actor.hold();
     active = kind;
     food = undefined;
-    strokes = 0;
     lastStroke = undefined;
     scene.dataset.tool = kind;
     scene.hidden = cancel.hidden = false;
@@ -228,7 +224,7 @@ export function mountRoomCare(device, feedback, actor, onCare) {
     target.disabled = selectingFood;
     target.setAttribute('aria-label', tools[kind].target);
     target.innerHTML = kind === 'play' ? icon('ball') : '';
-    pointer.innerHTML = hand();
+    pointer.innerHTML = kind === 'brush' ? `<span class="hand-shape">${icon('brush')}</span>` : hand();
     choices.forEach((choice) => choice.setAttribute('aria-pressed', 'false'));
     place(target, focusPoint());
     button.setAttribute('aria-pressed', 'true');
@@ -247,7 +243,7 @@ export function mountRoomCare(device, feedback, actor, onCare) {
       if (samples.length > 35) samples.shift();
       showBall({ ...point, z: 2, turn: 0 });
     }
-    if (active === 'love' && overTarget(event) &&
+    if (grooming() && overTarget(event) &&
       (!lastStroke || Math.hypot(point.x - lastStroke.x, point.y - lastStroke.y) >= 3)) stroke(point);
   });
 
@@ -269,11 +265,16 @@ export function mountRoomCare(device, feedback, actor, onCare) {
       samples = [point];
       showBall({ ...point, z: 2, turn: 0 });
     }
-    if (active === 'love' && overTarget(event)) stroke(point);
+    if (grooming() && overTarget(event)) stroke(point);
   });
 
   scene.addEventListener('pointerup', (event) => {
     if (holding !== event.pointerId) return;
+    if (grooming()) {
+      if (lastStroke || overTarget(event)) finishGrooming();
+      else exit();
+      return;
+    }
     const point = pointAt(event);
     delete scene.dataset.grabbing;
     holding = undefined;
@@ -294,7 +295,7 @@ export function mountRoomCare(device, feedback, actor, onCare) {
       }
       launch(point, velocity);
     } else if (active === 'food' && overTarget(event)) {
-      collect(point);
+      collect();
     } else if (active === 'food') {
       feedback.textContent = `Acerca ${foods[food].label.toLowerCase()} a la zona marcada.`;
     }
@@ -303,6 +304,10 @@ export function mountRoomCare(device, feedback, actor, onCare) {
   scene.addEventListener('lostpointercapture', (event) => {
     if (holding !== event.pointerId) return;
     holding = undefined;
+    if (grooming()) {
+      exit();
+      return;
+    }
     delete scene.dataset.grabbing;
     pointer.hidden = true;
     if (active === 'play') clearBall();
@@ -311,13 +316,14 @@ export function mountRoomCare(device, feedback, actor, onCare) {
   target.addEventListener('click', (event) => {
     if (!active || locked) return;
     if (active === 'rest') {
-      collect(focusPoint());
+      collect();
       return;
     }
     if (event.detail !== 0) return;
-    const point = focusPoint();
-    if (active === 'play') launch(point, { x: point.x > 50 ? -68 : 68, y: -21 });
-    else collect(point);
+    if (active === 'play') {
+      const point = focusPoint();
+      launch(point, { x: point.x > 50 ? -68 : 68, y: -21 });
+    } else collect();
   });
   choices.forEach((choice) => choice.addEventListener('click', (event) => {
     if (event.detail === 0) chooseFood(choice.dataset.food, true);
@@ -341,6 +347,7 @@ export function mountRoomCare(device, feedback, actor, onCare) {
   resize.observe(scene);
 
   return {
+    cancel: stop,
     reconnect() {
       release();
       pointer.hidden = true;

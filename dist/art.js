@@ -14,6 +14,9 @@ const paths = {
   bowl: '<path d="M3 11h18l-2.2 7H5.2L3 11Zm2-1c0-2 2-3 4-2a3.3 3.3 0 0 1 6 0c2-1 4 0 4 2M8 15h8"/>',
   game: '<path d="M7.5 7h9a4 4 0 0 1 3.8 3l1.2 4.8c.7 2.8-1.9 4.8-4 3l-2.6-2.3H9.1L6.5 18c-2.1 1.8-4.7-.2-4-3L3.7 10a4 4 0 0 1 3.8-3Z"/><path d="M8 9.6v4.8M5.6 12h4.8m5.4 0h.1m3-1.6h.1"/>',
   moon: '<path d="M20 15.1A8.4 8.4 0 0 1 8.9 4a8.6 8.6 0 1 0 11.1 11.1Z"/><path d="M16 4v5m-2.5-2.5h5"/>',
+  scoop: '<path d="m14 10 5.2-6.1a1.4 1.4 0 1 1 2.1 1.8L16 12m-5-3 6 5-4 5a4 4 0 0 1-5.7.5L4 16.8 11 9Zm.2 4.2L9 16m4.5-1-2.2 2.7"/>',
+  brush: '<path fill="var(--hand-fill,#fff4fa)" d="m15 9 4.4-4.4a1.4 1.4 0 1 1 2 2L17 11m-5-3 6 6-5 5a3 3 0 0 1-4.2 0L7 17a3 3 0 0 1 0-4.2L12 8Z"/><path d="m7 13-3-1m2 4-3 1m5 1-1 3m4-1 1 2"/>',
+  vet: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m-4 3.5v6m-3-3h6"/>',
   camera: '<path d="M4.5 7.5h3l1.6-2.6h5.8l1.6 2.6h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5Z"/><circle cx="12" cy="13.5" r="3.3"/>',
   sprout: '<path d="M12 21v-9M12 13C5 13 3 9.1 3 5.5c5.8 0 9 2.6 9 7.5Zm0 1c0-6 3.3-9.4 9-9.4 0 5.6-3 9.4-9 9.4Z"/>',
   pip: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="6" height="5" rx=".7"/>',
@@ -21,6 +24,7 @@ const paths = {
   muted: '<path d="M3.5 9v6H7l4 4V5L7 9H3.5Zm11.5.5 5 5m0-5-5 5"/>',
   sound: '<path d="M3.5 9v6H7l4 4V5L7 9H3.5Zm11-.3a4.7 4.7 0 0 1 0 6.6M17 6.2a8.2 8.2 0 0 1 0 11.6"/>',
   pencil: '<path d="m14.7 5.3 4 4M4 20l4.8-1 11-11a1.7 1.7 0 0 0 0-2.4l-1.4-1.4a1.7 1.7 0 0 0-2.4 0L5 15.2 4 20Z"/>',
+  artwork: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 16 5-5 5 5 3-3 3 3"/><circle cx="15.5" cy="8.5" r="1"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   check: '<path d="m5 12 4 4 10-10"/>',
@@ -55,6 +59,35 @@ function frame(canvas, image, column, row = 0, facing = 1) {
 
 export function paintBasket(canvas) {
   frame(canvas, basket, 0);
+}
+
+export function paintLitter(canvas, waste) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const fill = (color, x, y, width, height) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, width, height);
+  };
+  fill('#35224180', 5, 21, 39, 3);
+  fill('#312643', 3, 5, 42, 16);
+  fill('#312643', 6, 3, 36, 20);
+  fill('#6d5994', 6, 8, 36, 13);
+  fill('#aa94d1', 4, 6, 40, 11);
+  fill('#c4afe2', 7, 4, 34, 3);
+  fill('#554263', 7, 7, 34, 8);
+  fill('#d4a980', 8, 9, 32, 6);
+  fill('#e9c79d', 9, 11, 30, 4);
+  for (const [x, y] of [[11, 11], [17, 12], [23, 10], [29, 13], [36, 11]]) {
+    fill('#be916d', x, y, 2, 1);
+  }
+  for (const [x, y] of [[20, 10], [31, 11], [11, 11]].slice(0, waste)) {
+    fill('#67402f', x, y + 2, 6, 2);
+    fill('#67402f', x + 1, y + 1, 4, 2);
+    fill('#a56945', x + 2, y, 2, 2);
+  }
+  fill('#c4afe2', 5, 15, 38, 2);
+  fill('#9076ba', 7, 17, 34, 3);
+  fill('#c4afe2', 20, 18, 8, 1);
 }
 
 export function paintCat(canvas, stage, { pose = 'idle', facing = 1 } = {}) {

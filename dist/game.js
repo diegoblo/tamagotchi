@@ -1,6 +1,12 @@
 export const SAVE_KEY = 'nolan-de-bolsillo.v1';
 export const TARGET = 21;
+export const DRAWING_LIMIT = 70_000;
+export const DRAWING_COUNT = 5;
+export const DECOR_LIMIT = 32;
 const HOUR = 60 * 60 * 1000;
+const LITTER_INTERVAL = 2 * HOUR;
+const LITTER_SAD_DELAY = 6 * HOUR;
+const LITTER_SICK_DELAY = 24 * HOUR;
 
 export const stages = [
   { title: 'Bebé', day: 0 },
@@ -20,8 +26,9 @@ export const needs = {
     message: 'Una siestita le ha sentado de maravilla.' }
 };
 
-const keys = Object.keys(needs);
+const keys = [...Object.keys(needs), 'clean'];
 const careSet = (value) => Array.isArray(value) ? [...new Set(value.filter((key) => keys.includes(key)))] : [];
+const validTime = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export function dayKey(date = new Date()) {
   const part = (value) => String(value).padStart(2, '0');
@@ -32,11 +39,15 @@ export function newGame(now = Date.now()) {
   return {
     version: 1,
     started: now,
+    litter: { since: now, treated: null, cleaned: [] },
     lastCare: {},
     days: {},
     photos: [],
     drawing: '',
     drawingUpdated: 0,
+    drawings: [],
+    desk: { photo: null, drawing: null },
+    roomStyle: null,
     arcadeBest: 0,
     flightBest: 0
   };
@@ -52,15 +63,15 @@ export function readSave(serialized, now = Date.now()) {
       .map(([day, actions]) => [day, careSet(actions)]));
     const lastCare = Object.fromEntries(keys.filter((key) => Number.isFinite(data.lastCare?.[key]))
       .map((key) => [key, data.lastCare[key]]));
-    const photos = Array.isArray(data.photos) ? data.photos.filter((photo) => (
-      photo && typeof photo.id === 'string' && Number.isFinite(photo.time) &&
-      Number.isInteger(photo.stage) && photo.stage >= 0 && photo.stage < stages.length
-    )).slice(0, 18) : [];
+    const photos = Array.isArray(data.photos) ? data.photos.filter(validPhoto).slice(0, 18) : [];
     const drawing = typeof data.drawing === 'string' && data.drawing.startsWith('data:image/png;base64,')
       ? data.drawing : '';
     const number = (value) => Number.isSafeInteger(value) ? Math.max(0, value) : 0;
     return {
-      ...newGame(data.started), lastCare, days, photos, drawing,
+      ...newGame(data.started), lastCare, days, photos, drawing, litter: readLitter(data.litter),
+      drawings: Array.isArray(data.drawings) ? recentDrawings(data.drawings.filter(validDrawing)) : [],
+      desk: { photo: readDeskSlot(data.desk?.photo, validPhoto), drawing: readDeskSlot(data.desk?.drawing, validDrawing) },
+      roomStyle: readRoomStyle(data.roomStyle),
       drawingUpdated: number(data.drawingUpdated), arcadeBest: number(data.arcadeBest),
       flightBest: number(data.flightBest)
     };
@@ -83,10 +94,88 @@ export function mergeSaves(first, second) {
   const sketch = secondDrawing > firstDrawing ? second : first;
   return {
     ...newGame(started), lastCare, days, photos,
+    litter: mergeLitter(first.litter, second.litter),
     drawing: sketch.drawing, drawingUpdated: sketch.drawingUpdated,
+    drawings: recentDrawings([...(first.drawings ?? []), ...(second.drawings ?? [])]),
+    desk: {
+      photo: newerSlot(first.desk?.photo, second.desk?.photo),
+      drawing: newerSlot(first.desk?.drawing, second.desk?.drawing)
+    },
+    roomStyle: newerRoomStyle(first.roomStyle, second.roomStyle),
     arcadeBest: Math.max(first.arcadeBest, second.arcadeBest),
     flightBest: Math.max(first.flightBest, second.flightBest)
   };
+}
+
+export function readDecor(pieces) {
+  if (!Array.isArray(pieces)) return null;
+  const unique = new Map();
+  for (const piece of pieces.slice(0, DECOR_LIMIT)) {
+    if (!piece || !/^[a-z0-9-]{1,48}$/.test(piece.id ?? '') || !/^[a-z0-9-]{1,32}$/.test(piece.type ?? '') ||
+      ![piece.x, piece.y, piece.scale].every(Number.isFinite)) continue;
+    unique.set(piece.id, {
+      id: piece.id, type: piece.type, x: Math.min(97, Math.max(3, piece.x)), y: Math.min(97, Math.max(9, piece.y)),
+      scale: Math.min(1.65, Math.max(.55, piece.scale)), flip: piece.flip === true
+    });
+  }
+  return [...unique.values()];
+}
+
+function readRoomStyle(style) {
+  if (!validTime(style?.updated) || (style.pieces !== null && !Array.isArray(style.pieces))) return null;
+  return { updated: style.updated, pieces: readDecor(style.pieces) };
+}
+
+function newerRoomStyle(first, second) {
+  const delta = (first?.updated ?? -1) - (second?.updated ?? -1);
+  if (delta) return delta > 0 ? first : second;
+  return JSON.stringify(first?.pieces) > JSON.stringify(second?.pieces) ? first : second ?? null;
+}
+
+export function saveRoomStyle(state, pieces, now = Date.now()) {
+  const updated = Math.max(now, (state.roomStyle?.updated ?? -1) + 1);
+  return { ...state, roomStyle: { updated, pieces: readDecor(pieces) } };
+}
+
+function validKeepsake(item) {
+  return item && typeof item.id === 'string' && typeof item.time === 'number' && Number.isFinite(new Date(item.time).getTime());
+}
+
+function validPhoto(photo) {
+  return validKeepsake(photo) && Number.isInteger(photo.stage) && photo.stage >= 0 && photo.stage < stages.length;
+}
+
+function validDrawing(drawing) {
+  return validKeepsake(drawing) && typeof drawing.image === 'string' && drawing.image.length <= DRAWING_LIMIT &&
+    /^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+=*$/.test(drawing.image);
+}
+
+function recentDrawings(drawings) {
+  return [...new Map(drawings.map((item) => [item.id, item])).values()]
+    .sort((a, b) => b.time - a.time || a.id.localeCompare(b.id)).slice(0, DRAWING_COUNT);
+}
+
+function readDeskSlot(slot, validate) {
+  return validTime(slot?.updated) && (slot.item === null || validate(slot.item)) ? slot : null;
+}
+
+function newerSlot(first, second) {
+  const delta = (first?.updated ?? -1) - (second?.updated ?? -1);
+  if (delta) return delta > 0 ? first : second;
+  if (first?.item === null || second?.item === null) return first?.item === null ? first : second;
+  return (first?.item?.id ?? '') > (second?.item?.id ?? '') ? first : second ?? null;
+}
+
+export function saveDrawing(state, item) {
+  if (!validDrawing(item)) return state;
+  return { ...state, drawings: recentDrawings([item, ...state.drawings]) };
+}
+
+export function hangOnDesk(state, kind, item, now = Date.now()) {
+  const old = state.desk[kind];
+  if ((old?.item ?? null) === item) return state;
+  const updated = Math.max(now, (old?.updated ?? -1) + 1);
+  return { ...state, desk: { ...state.desk, [kind]: { updated, item } } };
 }
 
 export function progress(state, date = new Date()) {
@@ -109,9 +198,14 @@ export function growthMood(state, date = new Date()) {
 
 export function care(state, key, date = new Date()) {
   if (!keys.includes(key)) return state;
+  const now = date.getTime();
+  if (key === 'clean') {
+    if (!litterStatus(state, now).waste) return state;
+    state = { ...state, litter: readLitter({ ...state.litter, cleaned: [...state.litter.cleaned, now] }) };
+  }
   const today = dayKey(date);
   const days = { ...state.days, [today]: careSet([...(state.days[today] ?? []), key]) };
-  return { ...state, days, lastCare: { ...state.lastCare, [key]: date.getTime() } };
+  return { ...state, days, lastCare: { ...state.lastCare, [key]: now } };
 }
 
 export function meter(state, key, now = Date.now()) {
@@ -119,4 +213,55 @@ export function meter(state, key, now = Date.now()) {
   const cared = state.lastCare[key];
   const elapsed = Math.max(0, now - (cared ?? state.started)) / HOUR;
   return Math.round(Math.max(need.floor, (cared === undefined ? need.initial : 100) - elapsed * need.decay));
+}
+
+function readLitter(value) {
+  if (!validTime(value?.since)) return { since: null, treated: null, cleaned: [] };
+  const since = value.since;
+  const treated = validTime(value.treated) && value.treated >= since ? value.treated : null;
+  const cleaned = Array.isArray(value.cleaned) ? value.cleaned : [];
+  return {
+    since,
+    treated,
+    cleaned: [...new Set(cleaned.filter((time) => validTime(time) && time > (treated ?? since)))].sort((a, b) => a - b)
+  };
+}
+
+function mergeLitter(first, second) {
+  if (first?.since == null) return readLitter(second);
+  if (second?.since == null) return readLitter(first);
+  return readLitter({
+    since: Math.min(first.since, second.since),
+    treated: Math.max(first.treated ?? -1, second.treated ?? -1),
+    cleaned: [...first.cleaned, ...second.cleaned]
+  });
+}
+
+export function startLitter(state, now = Date.now()) {
+  if (state.litter?.since != null) return state;
+  return { ...state, litter: { since: now, treated: null, cleaned: [] } };
+}
+
+export function litterStatus(state, now = Date.now()) {
+  const litter = state.litter;
+  if (litter?.since == null) return { waste: 0, mood: 'well' };
+  let cleanSince = litter.treated ?? litter.since;
+  let sick = false;
+  // Replay cleanings from all devices so overlapping cleanups count only once.
+  for (const time of litter.cleaned) {
+    if (time > now) break;
+    const dirtyFor = time - cleanSince - LITTER_INTERVAL;
+    if (dirtyFor < 0) continue;
+    sick ||= dirtyFor >= LITTER_SICK_DELAY;
+    cleanSince = time;
+  }
+  const dirtyFor = now - cleanSince - LITTER_INTERVAL;
+  const waste = Math.max(0, Math.min(3, 1 + Math.floor(dirtyFor / LITTER_INTERVAL)));
+  if (sick || dirtyFor >= LITTER_SICK_DELAY) return { waste, mood: 'sick' };
+  return { waste, mood: dirtyFor >= LITTER_SAD_DELAY ? 'sad' : 'well' };
+}
+
+export function visitVet(state, now = Date.now()) {
+  if (litterStatus(state, now).mood !== 'sick') return state;
+  return { ...state, litter: readLitter({ ...state.litter, treated: now }) };
 }

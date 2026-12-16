@@ -1,23 +1,55 @@
 # Nolan de bolsillo
 
-Una mascota de escritorio para Tania. Nolan pasa por cuatro etapas al completar 0, 7, 14 y 21 días de cuidados. Para completar un día hay que hacer dos cuidados distintos. Los días pueden ser no consecutivos.
+Una mascota virtual de escritorio para Tania, inspirada en los Tamagotchi. Cuida de Nolan, juega con él y guarda recuerdos mientras crece. Se puede jugar en el navegador o instalar como aplicación web progresiva (PWA).
 
-En Chrome o Edge de escritorio, **Ventana flotante** abre un panel cuadrado e interactivo mediante Document Picture-in-Picture. La ventana principal debe permanecer abierta. También se puede instalar la PWA y anclar la ventana en Windows con **Win + Ctrl + T** si está habilitada la función Siempre visible de PowerToys.
+## Cómo se juega
 
-Los cuidados, las Polaroids, los récords de ambos juegos y el último dibujo se guardan localmente y se sincronizan con Cloudflare D1 al entrar con un código. Desde Cuenta, crea el código en el dispositivo donde ya tienes la partida y úsalo para entrar en el otro. Se conservan las partidas locales por separado. El código de acceso se muestra dentro de Cuenta y basta para entrar en la partida. La PWA funciona sin conexión después de cargar y guardar sus archivos la primera vez. Las Polaroids y el dibujo se pueden descargar en PNG.
+- Nolan pasa por cuatro etapas al completar 0, 7, 14 y 21 días de cuidados. Para completar un día hay que hacer dos cuidados distintos. Los días pueden ser no consecutivos.
+- Puedes darle de comer, jugar con la pelota, mimarlo, cepillarlo o acostarlo en su cestita. **Mimos** y **Cepillar** rellenan Cariño y terminan cuando sueltas el ratón o levantas el dedo de la pantalla.
+- Nolan usa el arenero cada dos horas. Puedes tocarlo en el cuarto o pulsar **Limpiar** para recuperar Limpieza. Si el arenero lleva sucio seis horas, Nolan se pone triste. A las 24 horas enferma y necesita ir al **Veterinario**. El tiempo también pasa con el juego cerrado.
+- El juego incluye un álbum de Polaroids con la fecha y la hora de cada foto, un bloc de dibujo y dos minijuegos, **Sigue la huella** y **Entre nubes**. Puedes guardar hasta cinco dibujos y colgar una Polaroid y un dibujo a la vez sobre el escritorio. Las Polaroids y el lienzo se pueden descargar en PNG.
+- El cuarto cambia con la hora local del dispositivo. Puedes activar o desactivar el modo oscuro desde la barra superior.
+- La música combina cuatro temas originales de lo-fi hip hop con un fundido de siete segundos cada tres minutos. Las siestas tienen su propia música tranquila y respetan el control de silencio.
+- En **Decorar**, puedes arrastrar, ampliar, voltear o quitar piezas de un catálogo con 25 diseños. La colección **Navidad** tiene nueve adornos y se destaca del 1 de diciembre al 6 de enero. Pulsa **Guardar cuarto** para conservar la decoración con tu partida.
+
+En Chrome o Edge de escritorio, **Ventana flotante** abre un panel interactivo mediante Document Picture-in-Picture mientras la ventana principal sigue abierta. En Windows, también puedes anclar la PWA con **Win + Ctrl + T** si tienes habilitada la función Siempre visible de PowerToys.
+
+## Tecnología
+
+| Capa | Tecnología |
+| --- | --- |
+| Interfaz | HTML, CSS y JavaScript con módulos ES nativos, sin framework de frontend ni dependencias de npm. |
+| Gráficos y sonido | Canvas 2D para los sprites, las Polaroids y el dibujo. Web Audio para la música sintetizada. |
+| PWA | Manifiesto y service worker para instalar el juego y jugar sin conexión después de la primera carga. |
+| Partidas | `localStorage` en el navegador. La sincronización opcional usa un Cloudflare Worker con Cloudflare D1. |
+| Desarrollo | Node.js, SQLite mediante `node:sqlite` para la vista previa y `node:test` para las pruebas. |
+| Alojamiento | ChatGPT Sites con un Cloudflare Worker que sirve el juego y la API de partidas. |
+
+## Partidas y sincronización
+
+Los cuidados, las Polaroids, los récords y el último dibujo se guardan en este navegador. Para usar la misma partida en otro dispositivo, abre **Cuenta**, crea un código en el dispositivo donde ya tienes la partida e introdúcelo en el otro. Cualquiera que tenga ese código puede entrar en la partida. El juego conserva la partida local por separado.
 
 ## Desarrollo
 
-La vista previa utiliza Node.js 22.13 o posterior con SQLite local. El código del Worker está en `worker/index.js`, la migración en `drizzle/` y la compilación empaqueta el cliente y el Worker para ChatGPT Sites. Para ejecutar la vista previa y las pruebas:
+Necesitas Node.js 22.13 o posterior. Ejecuta `npm start` desde la raíz y abre [la vista previa local](http://127.0.0.1:4173/). El servidor local permite que el navegador cargue los módulos del juego y que la API use SQLite. Abrir `dist/index.html` como archivo local impide que se carguen los módulos.
 
-```sh
-npm test
-npm start
-```
+| Comando | Resultado |
+| --- | --- |
+| `npm start` | Compila y ejecuta la vista previa con una base de datos local en `.local/nolan.sqlite`. |
+| `npm test` | Ejecuta las pruebas del juego, la física de la pelota y la música. |
+| `npm run build` | Empaqueta el cliente y el Worker en `dist/server/index.js`. |
 
-La vista previa se abre en http://127.0.0.1:4173. Para desplegar cambios en los archivos de la PWA, actualiza el nombre de la caché en `dist/sw.js` y la versión de las URLs de los módulos y la hoja de estilos. Los datos guardados se conservan entre versiones dentro del mismo origen.
+### Estructura del repositorio
+
+- [`dist/`](dist/) contiene el código fuente del cliente y sus recursos. `dist/app.js` conecta la interfaz, `dist/game.js` contiene las reglas y el formato de la partida, y `dist/room-care.js` gestiona los cuidados interactivos.
+- [`worker/index.js`](worker/index.js) sirve los archivos del juego y expone la API `/api/partida`. La migración de la base de datos está en [`drizzle/`](drizzle/).
+- [`scripts/`](scripts/) contiene la compilación y el servidor de vista previa. [`.openai/hosting.json`](.openai/hosting.json) configura el alojamiento y la conexión a D1.
+
+Al actualizar archivos de la PWA, incrementa la versión de la caché en `dist/sw.js` y la de las URLs de los módulos y la hoja de estilos. El guardado del navegador se conserva entre versiones en el mismo origen.
 
 ## Arte
+
+El [cuarto despejado](dist/assets/cuarto-decorable.jpg) y los catálogos de [muebles y detalles](dist/assets/decor-muebles.png) y [Navidad](dist/assets/decor-navidad.png) se generaron con ImageGen. Los encargos fueron despejar el cuarto conservando la ventana, las cortinas, la pared y el suelo, y crear dos hojas de sprites transparentes en pixel art con 16 muebles y detalles y nueve adornos navideños.
 
 La imagen del cuarto se generó con ImageGen. El encargo fue crear un loft de artista al atardecer en pixel art de 16 bits, con ventanal, una alfombra para Nolan y un escritorio con consola portátil, tableta de dibujo, auriculares y cámara instantánea. Los [cuatro sprites](dist/assets/nolan.png) también se generaron con ImageGen, usando la foto de Nolan como referencia. El encargo fue conservar su pelaje naranja atigrado y blanco, la franja del hocico y los ojos verde avellana en cuatro edades, con la misma pose sentada en pixel art y fondo transparente. Los iconos y la música se dibujan o sintetizan en el código del juego.
 

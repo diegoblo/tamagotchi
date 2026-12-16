@@ -1,11 +1,13 @@
-import { care, growthMood, mergeSaves, meter, needs, progress, readSave, stages } from './game.js?v=9';
-import { icon, paintBasket, paintCat, spritesReady } from './art.js?v=9';
-import { setMusicMood, toggleMusic } from './music.js?v=9';
-import { mountRoomCare } from './room-care.js?v=9';
-import { basketSpot, mountPetMotion } from './pet-motion.js?v=9';
-import { mountCloud } from './cloud.js?v=9';
-import { roomFrame, roomTime } from './lighting.js?v=9';
-import { mountFlight } from './flight.js?v=9';
+import { care, DRAWING_COUNT, DRAWING_LIMIT, growthMood, hangOnDesk, litterStatus, mergeSaves, meter, needs, progress, readSave, saveDrawing, saveRoomStyle, stages, startLitter, visitVet } from './game.js?v=17';
+import { icon, paintBasket, paintLitter, spritesReady } from './art.js?v=17';
+import { setMusicMood, toggleMusic } from './music.js?v=17';
+import { mountRoomCare } from './room-care.js?v=17';
+import { mountPetMotion } from './pet-motion.js?v=17';
+import { mountCloud } from './cloud.js?v=17';
+import { roomFrame, roomTime } from './lighting.js?v=17';
+import { mountFlight } from './flight.js?v=17';
+import { makePolaroid, photoDate } from './polaroid.js?v=17';
+import { mountDecorEditor } from './decor-editor.js?v=17';
 
 let floatingWindow;
 const $ = (id) => document.getElementById(id) ?? floatingWindow?.document.getElementById(id);
@@ -16,13 +18,24 @@ const actor = mountPetMotion(room, $('pet-wrap'), pet, updateNap);
 const effect = $('pet-effect');
 const feedback = $('pet-message');
 const backdrop = $('backdrop');
+const litterBox = $('litter-box');
+const litterLabel = $('litter-status');
+const cleanButton = $('clean');
+const vetButton = $('vet');
+const themeButton = $('theme');
 const device = $('device');
 const dialog = $('dialog');
 const dialogContent = $('dialog-content');
 const installButton = $('install');
 const floatButton = $('float');
-const dateFormat = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
+const deskGallery = $('desk-gallery');
+let deskItems = [];
 const arcadeKeys = Object.keys(needs);
+const meters = { ...needs, clean: { label: 'Limpieza', icon: 'scoop' } };
+const themeKey = 'nolan-de-bolsillo.theme';
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+let chosenTheme;
+try { chosenTheme = localStorage.getItem(themeKey); } catch { /* Use the system theme. */ }
 const growthLabels = {
   settling: ['Acomodándose', 'Sus primeros cuidados le ayudan a crecer.'],
   together: ['Cogiendo confianza', 'Le sienta bien pasar un rato contigo.'],
@@ -53,7 +66,7 @@ function getLocal(key, optional = false) {
 }
 
 function persist(next) {
-  state = next;
+  state = startLitter(next);
   try {
     const serialized = JSON.stringify(state);
     const key = cloud.key();
@@ -63,6 +76,7 @@ function persist(next) {
     storageAvailable = false;
   }
   render();
+  if (state !== next) cloud.queue();
 }
 
 const cloud = mountCloud({
@@ -85,6 +99,22 @@ function fillIcons(root) {
   root.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
 }
 
+function renderTheme() {
+  const dark = chosenTheme ? chosenTheme === 'dark' : systemTheme.matches;
+  const theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  if (floatingWindow) floatingWindow.document.documentElement.dataset.theme = theme;
+  themeButton.setAttribute('aria-pressed', String(dark));
+  themeButton.firstElementChild.innerHTML = icon(dark ? 'sun' : 'moon');
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#181323' : '#f5f0ff';
+}
+
+function renderMeter(key, value) {
+  $(`meter-${key}`).value = value;
+  $(`small-${key}`).value = value;
+  $(`value-${key}`).textContent = `${value}%`;
+}
+
 function render() {
   const { stage, today } = progress(state);
   const title = stages[stage].title;
@@ -102,11 +132,12 @@ function render() {
     $('clock-icon').innerHTML = icon(light.icon);
   }
 
-  for (const [key, need] of Object.entries(needs)) {
-    const value = meter(state, key);
-    $(`meter-${key}`).value = value;
-    $(`small-${key}`).value = value;
-    $(`value-${key}`).textContent = `${value}%`;
+  renderLitter(today.includes('clean'));
+  renderDesk();
+  decorEditor.render();
+
+  for (const key of arcadeKeys) {
+    renderMeter(key, meter(state, key));
     const action = device.querySelector(`[data-care="${key}"]`);
     action.classList.toggle('cared-today', today.includes(key));
     if (key === 'rest' && $('rest-label').textContent === 'Despertar') {
@@ -129,6 +160,23 @@ function render() {
   $('album-count').textContent = count ? `${count} ${count === 1 ? 'recuerdo' : 'recuerdos'}` : 'Guarda su primera foto';
 }
 
+function renderLitter(cleanedToday) {
+  const { waste, mood } = litterStatus(state);
+  const label = mood === 'sick' ? 'Nolan está enfermo' : mood === 'sad' ? 'Nolan está triste' : '';
+  if (litterLabel.textContent !== label) litterLabel.textContent = label;
+  litterLabel.hidden = !label;
+  renderMeter('clean', Math.round((3 - waste) * 100 / 3));
+  if (litterBox.dataset.waste !== String(waste)) {
+    litterBox.dataset.waste = waste;
+    paintLitter(litterBox.firstElementChild, waste);
+  }
+  room.dataset.litterMood = mood;
+  actor.setMood(mood);
+  cleanButton.classList.toggle('cared-today', cleanedToday);
+  cleanButton.classList.toggle('needs-cleaning', waste > 0);
+  vetButton.hidden = mood !== 'sick';
+}
+
 function message(text, symbol = '') {
   feedback.textContent = text;
   if (!symbol) return;
@@ -139,10 +187,16 @@ function message(text, symbol = '') {
   effect.classList.add('active');
 }
 
+function keepsakeId() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 function addPhoto(state, date, look) {
-  const time = date.getTime();
-  const id = globalThis.crypto?.randomUUID?.() ?? `${time}-${Math.random().toString(36).slice(2)}`;
-  const photo = { id, time, stage: progress(state, date).stage, look, light: roomTime(date).phase };
+  const photo = {
+    id: keepsakeId(), time: date.getTime(), offset: date.getTimezoneOffset(),
+    stage: progress(state, date).stage, look, light: roomTime(date).phase
+  };
+  if (state.roomStyle?.pieces) photo.decor = state.roomStyle.pieces;
   return { ...state, photos: [photo, ...state.photos].slice(0, 18) };
 }
 
@@ -152,15 +206,23 @@ function giveCare(key, details) {
     message('Nolan va hacia su cestita.');
     return;
   }
-  recordCare(key, details);
+  recordCare(key === 'brush' ? 'love' : key, details);
 }
 
 function recordCare(key, details = {}, animate = true) {
   const date = new Date();
-  let effect = details.symbol ?? needs[key].effect;
-  let text = details.message ?? needs[key].message;
+  let effect = details.symbol ?? needs[key]?.effect;
+  let text = details.message ?? needs[key]?.message;
   change((current) => {
     const next = care(current, key, date);
+    if (key === 'clean') {
+      if (next === current) {
+        text = 'El arenero ya está limpio.';
+        effect = '';
+        return current;
+      }
+      if (litterStatus(next, date.getTime()).mood === 'sick') text = 'Arenero limpio. Nolan aún necesita ir al veterinario.';
+    }
     const stage = progress(next, date).stage;
     if (stage === progress(current, date).stage) return next;
     text = `¡Mira, Nolan ha crecido! Ahora es ${stages[stage].title.toLowerCase()}.`;
@@ -169,6 +231,23 @@ function recordCare(key, details = {}, animate = true) {
   });
   if (animate) actor.react(key);
   message(text, effect);
+}
+
+function cleanRoomLitter() {
+  roomCare.cancel();
+  recordCare('clean', { message: '¡Arenero limpio! Nolan vuelve a estar a gusto.', symbol: '✦' }, false);
+}
+
+function takeNolanToVet() {
+  roomCare.cancel();
+  let treated = false;
+  change((current) => {
+    const next = visitVet(current);
+    treated = next !== current;
+    return next;
+  });
+  if (vetButton.hidden) cleanButton.focus({ preventScroll: true });
+  if (treated) message('Nolan ha vuelto del veterinario recuperado. Su arenero está limpio.', '♥');
 }
 
 function updateMusicButtons() {
@@ -198,91 +277,163 @@ function takePhoto() {
   room.classList.add('flash');
 }
 
-function drawPhoto(canvas, photo, print = false) {
-  const context = canvas.getContext('2d');
-  if (print) {
-    context.fillStyle = '#fff8ef';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  const edge = print ? 26 : 0;
-  const w = canvas.width - 2 * edge;
-  const h = Math.round(w * 2 / 3);
-  const background = roomFrame(photo.light);
-  if (background.complete && background.naturalWidth) {
-    context.drawImage(background, edge, edge, w, h);
-  } else {
-    context.fillStyle = '#b890cc';
-    context.fillRect(edge, edge, w, h);
-  }
-  const sprite = document.createElement('canvas');
-  sprite.width = sprite.height = 96;
-  paintCat(sprite, photo.stage, photo.look ?? {});
-  context.imageSmoothingEnabled = false;
-  const size = w * .26;
-  const x = Number.isFinite(photo.look?.x) ? Math.min(84, Math.max(16, photo.look.x)) / 100 : .5;
-  const bottom = Number.isFinite(photo.look?.bottom) ? Math.min(20, Math.max(2, photo.look.bottom)) / 100 : .04;
-  if (photo.look?.pose !== 'sleep') {
-    const bed = document.createElement('canvas');
-    bed.width = bed.height = 144;
-    paintBasket(bed);
-    context.drawImage(bed, edge + w * basketSpot.x / 100 - size / 2,
-      edge + h * (1 - basketSpot.bottom / 100) - size, size, size);
-  }
-  context.drawImage(sprite, edge + w * x - size / 2, edge + h * (1 - bottom) - size, size, size);
-  if (photo.look?.pose === 'sleep') {
-    context.fillStyle = '#21104149';
-    context.fillRect(edge, edge, w, h);
-  }
-  if (!print) return;
-  context.fillStyle = '#513660';
-  context.font = 'bold 22px monospace';
-  context.fillText(`Nolan · ${stages[photo.stage].title}`, edge, h + 62);
-  context.font = '18px monospace';
-  context.fillText(dateFormat.format(photo.time), edge, h + 90);
+function downloadPng(canvas, name) {
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  });
 }
 
-function download(data, name) {
-  const link = document.createElement('a');
-  link.href = data;
-  link.download = name;
-  link.click();
+function keepsakePreview(kind, item) {
+  if (kind === 'photo') return makePolaroid(document, item);
+  const image = document.createElement('img');
+  image.src = item.image;
+  image.alt = 'Dibujo de Tania';
+  return { image, ready: image.decode() };
+}
+
+function renderDesk() {
+  const items = Object.entries(state.desk).filter(([, slot]) => slot?.item)
+    .map(([kind, slot]) => [kind, slot.item]);
+  const ids = items.map(([kind, item]) => `${kind}:${item.id}`);
+  if (ids.length === deskItems.length && ids.every((id, index) => id === deskItems[index])) return;
+  deskItems = ids;
+  deskGallery.hidden = !items.length;
+  deskGallery.replaceChildren(...items.map(([kind, item]) => {
+    const preview = keepsakePreview(kind, item);
+    void preview.ready.catch(() => undefined);
+    const frame = document.createElement('span');
+    frame.className = 'desk-paper';
+    frame.dataset.kind = kind;
+    frame.setAttribute('aria-hidden', 'true');
+    frame.append(preview.canvas ?? preview.image);
+    return frame;
+  }));
+}
+
+function keepOnDesk(kind, item) {
+  change((current) => hangOnDesk(current, kind, item));
+  message(item ? 'Ya está colgado sobre el escritorio.' : 'Recuerdo descolgado.');
+}
+
+function showKeepsakes(title, items, empty) {
+  $('dialog-title').textContent = title;
+  dialogContent.replaceChildren();
+  if (!items.length) {
+    const text = document.createElement('p');
+    text.textContent = empty;
+    dialogContent.append(text);
+    return;
+  }
+  const grid = document.createElement('div');
+  grid.className = 'album-grid';
+  const feedback = document.createElement('span');
+  feedback.className = 'visually-hidden';
+  feedback.setAttribute('role', 'status');
+  dialogContent.append(grid, feedback);
+  const updatePins = [];
+  for (const [kind, item] of items) {
+    const card = document.createElement('figure');
+    card.className = 'photo';
+    const preview = keepsakePreview(kind, item);
+    const caption = document.createElement('figcaption');
+    const pin = document.createElement('button');
+    const exportButton = document.createElement('button');
+    const noun = kind === 'photo' ? 'Polaroid' : 'dibujo';
+    const date = photoDate(item).replace(/  /, ' a las ');
+    pin.type = exportButton.type = 'button';
+    pin.className = 'button';
+    exportButton.className = 'icon-button';
+    exportButton.innerHTML = icon('download');
+    exportButton.title = `Descargar ${noun}`;
+    exportButton.setAttribute('aria-label', `Descargar ${noun} del ${date}`);
+    const updatePin = () => {
+      const onDesk = state.desk[kind]?.item?.id === item.id;
+      pin.textContent = onDesk ? 'Descolgar' : 'Colgar';
+      pin.setAttribute('aria-label', `${pin.textContent} ${noun} del ${date}`);
+    };
+    if (kind === 'drawing') {
+      const label = document.createElement('time');
+      label.dateTime = new Date(item.time).toISOString();
+      label.textContent = date;
+      card.append(preview.image, label);
+    } else card.append(preview.canvas);
+    pin.onclick = () => {
+      const onDesk = state.desk[kind]?.item?.id === item.id;
+      keepOnDesk(kind, onDesk ? null : item);
+      updatePins.forEach((update) => update());
+      feedback.textContent = onDesk ? 'Recuerdo descolgado.' : 'Recuerdo colgado en el escritorio.';
+    };
+    updatePins.push(updatePin);
+    updatePin();
+    exportButton.disabled = true;
+    void preview.ready.then(() => { exportButton.disabled = false; }, () => {
+      exportButton.title = 'No se pudo abrir la imagen';
+    });
+    exportButton.onclick = () => {
+      if (preview.canvas) return downloadPng(preview.canvas, `nolan-${item.id}.png`);
+      const canvas = document.createElement('canvas');
+      canvas.width = preview.image.naturalWidth;
+      canvas.height = preview.image.naturalHeight;
+      canvas.getContext('2d').drawImage(preview.image, 0, 0);
+      downloadPng(canvas, `dibujo-${item.id}.png`);
+    };
+    caption.append(pin, exportButton);
+    card.append(caption);
+    grid.append(card);
+  }
 }
 
 function showAlbum() {
-  $('dialog-title').textContent = 'Álbum de Polaroids';
-  if (!state.photos.length) {
-    dialogContent.innerHTML = '<p>La cámara del cuarto guarda tus Polaroids aquí. Nolan ya está posando.</p>';
-    return;
-  }
-  dialogContent.innerHTML = '<div class="album-grid"></div>';
-  const grid = dialogContent.firstElementChild;
-  for (const photo of state.photos) {
-    const card = document.createElement('figure');
-    card.className = 'photo';
-    card.innerHTML = `<canvas width="300" height="200" role="img"></canvas><figcaption>
-      <span>${stages[photo.stage].title} · ${dateFormat.format(photo.time)}</span>
-      <button class="icon-button" title="Descargar Polaroid" aria-label="Descargar Polaroid">${icon('download')}</button></figcaption>`;
-    const preview = card.querySelector('canvas');
-    preview.setAttribute('aria-label', `Polaroid de Nolan, etapa ${stages[photo.stage].title}`);
-    void Promise.allSettled([spritesReady, roomFrame(photo.light).decode()]).then(() => drawPhoto(preview, photo));
-    grid.append(card);
-    card.querySelector('button').onclick = async () => {
-      await Promise.allSettled([spritesReady, roomFrame(photo.light).decode()]);
-      const print = document.createElement('canvas');
-      print.width = 600;
-      print.height = 476;
-      drawPhoto(print, photo, true);
-      download(print.toDataURL(), `nolan-${photo.id}.png`);
-    };
-  }
+  showKeepsakes('Álbum de Polaroids', state.photos.map((photo) => ['photo', photo]),
+    'La cámara del cuarto guarda tus Polaroids aquí.');
+}
+
+function showDrawings() {
+  showKeepsakes('Dibujos guardados', state.drawings.map((item) => ['drawing', item]),
+    'Guarda un dibujo desde el bloc de Tania.');
+}
+
+function showDesk() {
+  const items = Object.entries(state.desk).filter(([, slot]) => slot?.item)
+    .map(([kind, slot]) => [kind, slot.item]);
+  showKeepsakes('Sobre el escritorio', items, 'Cuelga una Polaroid o un dibujo guardado.');
+}
+
+function snapshotDrawing(sketch) {
+  const image = sketch.toDataURL('image/png');
+  if (image.length <= DRAWING_LIMIT) return image;
+  const paper = document.createElement('canvas');
+  paper.width = sketch.width;
+  paper.height = sketch.height;
+  const context = paper.getContext('2d');
+  context.fillStyle = '#fffafa';
+  context.fillRect(0, 0, paper.width, paper.height);
+  context.drawImage(sketch, 0, 0);
+  const compressed = paper.toDataURL('image/webp', .82);
+  if (compressed.length <= DRAWING_LIMIT) return compressed;
+  const reduced = document.createElement('canvas');
+  reduced.width = 480;
+  reduced.height = Math.round(paper.height * reduced.width / paper.width);
+  reduced.getContext('2d').drawImage(paper, 0, 0, reduced.width, reduced.height);
+  return reduced.toDataURL('image/webp', .72);
 }
 
 function showDrawing() {
   $('dialog-title').textContent = 'Bloc de Tania';
-  dialogContent.innerHTML = `<p>Usa el ratón, un dedo o el lápiz del iPad. Tu último dibujo se queda aquí.</p>
+  dialogContent.innerHTML = `<p>El lienzo se guarda automáticamente. Puedes conservar tus ${DRAWING_COUNT} últimos dibujos guardados y colgar uno sobre el escritorio.</p>
     <canvas id="sketch" width="640" height="350" aria-label="Lienzo para dibujar"></canvas>
     <div class="palette" aria-label="Colores"></div>
     <div class="dialog-actions">
+      <button class="button primary" type="button" data-save-drawing disabled>Guardar dibujo</button>
+      <button class="button" type="button" data-hang-drawing disabled>Guardar y colgar</button>
       <button class="button" type="button" data-clear>Limpiar lienzo</button>
       <button class="button" type="button" data-export>${icon('download')} Descargar</button>
       <span role="status" data-sketch-feedback></span>
@@ -291,13 +442,24 @@ function showDrawing() {
   const context = sketch.getContext('2d');
   const palette = dialogContent.querySelector('.palette');
   const status = dialogContent.querySelector('[data-sketch-feedback]');
+  const saveButton = dialogContent.querySelector('[data-save-drawing]');
+  const hangButton = dialogContent.querySelector('[data-hang-drawing]');
+  const clearButton = dialogContent.querySelector('[data-clear]');
   let stroke = '#64459d';
   let active;
   let previous;
-  let changed = false;
+  let loading = Boolean(state.drawing);
+  clearButton.disabled = loading;
   if (state.drawing) {
     const saved = new Image();
-    saved.onload = () => { if (!changed) context.drawImage(saved, 0, 0); };
+    saved.onload = () => {
+      context.drawImage(saved, 0, 0);
+      loading = clearButton.disabled = saveButton.disabled = hangButton.disabled = false;
+    };
+    saved.onerror = () => {
+      loading = clearButton.disabled = false;
+      status.textContent = 'No se pudo abrir el último dibujo.';
+    };
     saved.src = state.drawing;
   }
   for (const [colour, name] of [
@@ -325,7 +487,6 @@ function showDrawing() {
   }
 
   function draw(from, to, pressure) {
-    changed = true;
     context.strokeStyle = stroke;
     context.lineWidth = Math.max(2.5, pressure * 12);
     context.lineCap = 'round';
@@ -336,7 +497,7 @@ function showDrawing() {
   }
 
   sketch.onpointerdown = (event) => {
-    if (active !== undefined || event.button !== 0) return;
+    if (loading || active !== undefined || event.button !== 0) return;
     active = event.pointerId;
     sketch.setPointerCapture(active);
     previous = point(event);
@@ -352,15 +513,33 @@ function showDrawing() {
     if (active !== event.pointerId) return;
     active = undefined;
     change((current) => ({ ...current, drawing: sketch.toDataURL(), drawingUpdated: Date.now() }));
+    saveButton.disabled = hangButton.disabled = false;
     status.textContent = storageAvailable ? 'Guardado' : 'Solo en esta sesión';
   };
-  dialogContent.querySelector('[data-clear]').onclick = () => {
-    changed = true;
+  clearButton.onclick = () => {
     context.clearRect(0, 0, sketch.width, sketch.height);
+    saveButton.disabled = hangButton.disabled = true;
     change((current) => ({ ...current, drawing: '', drawingUpdated: Date.now() }));
     status.textContent = 'Lienzo limpio';
   };
-  dialogContent.querySelector('[data-export]').onclick = () => download(sketch.toDataURL(), 'dibujo-de-tania.png');
+  function archiveDrawing(hang) {
+    const image = snapshotDrawing(sketch);
+    if (image.length > DRAWING_LIMIT) {
+      status.textContent = 'Este dibujo es demasiado grande para archivarlo. Puedes descargar el PNG.';
+      return;
+    }
+    change((current) => {
+      const item = current.drawings.find((drawing) => drawing.image === image) ?? {
+        id: keepsakeId(), time: Date.now(), offset: new Date().getTimezoneOffset(), image
+      };
+      const next = saveDrawing(current, item);
+      return hang ? hangOnDesk(next, 'drawing', item) : next;
+    });
+    status.textContent = hang ? 'Dibujo guardado y colgado.' : 'Dibujo guardado en la colección.';
+  }
+  saveButton.onclick = () => archiveDrawing(false);
+  hangButton.onclick = () => archiveDrawing(true);
+  dialogContent.querySelector('[data-export]').onclick = () => downloadPng(sketch, 'dibujo-de-tania.png');
 }
 
 function showArcade() {
@@ -547,14 +726,15 @@ function openDialog(kind) {
   stopArcade?.();
   stopArcade = undefined;
   arcadeSession += 1;
-  const handlers = { album: showAlbum, drawing: showDrawing, arcade: showArcade, account: showAccount };
+  const handlers = { album: showAlbum, drawing: showDrawing, drawings: showDrawings, desk: showDesk, arcade: showArcade, account: showAccount };
   if (handlers[kind]) handlers[kind]();
   else showHelp(kind);
   dialog.setAttribute('aria-labelledby', 'dialog-title');
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 
 async function openFloat() {
+  decorEditor.cancel();
   if (floatingWindow && !floatingWindow.closed) {
     floatingWindow.focus();
     return;
@@ -571,6 +751,7 @@ async function openFloat() {
   }
   const floatingDocument = floatingWindow.document;
   floatingDocument.documentElement.lang = 'es';
+  floatingDocument.documentElement.dataset.theme = document.documentElement.dataset.theme;
   floatingDocument.title = 'Nolan de bolsillo';
   const style = floatingDocument.createElement('link');
   style.rel = 'stylesheet';
@@ -594,25 +775,43 @@ async function openFloat() {
   render();
 }
 
-$('meters').innerHTML = Object.entries(needs).map(([key, need]) => `<div class="meter ${key}">
+$('meters').innerHTML = Object.entries(meters).map(([key, need]) => `<div class="meter ${key}">
   <span class="meter-label"><span data-icon="${need.icon}"></span>${need.label}</span>
   <progress id="meter-${key}" aria-label="${need.label}" max="100"></progress>
   <span id="value-${key}" class="meter-number" aria-hidden="true"></span>
 </div>`).join('');
 
-$('floating-meters').innerHTML = Object.entries(needs).map(([key, need]) => `<div class="small-meter ${key}">
+$('floating-meters').innerHTML = Object.entries(meters).map(([key, need]) => `<div class="small-meter ${key}">
   <span data-icon="${need.icon}" title="${need.label}"></span>
   <progress id="small-${key}" aria-label="${need.label}" max="100"></progress>
 </div>`).join('');
 
+const decorEditor = mountDecorEditor(device, {
+  read: () => state.roomStyle?.pieces ?? null,
+  save: (pieces) => {
+    change((current) => saveRoomStyle(current, pieces));
+    message('El cuarto se ha guardado.');
+  },
+  beforeOpen: () => roomCare.cancel()
+});
+
 fillIcons(document);
-render();
+renderTheme();
+systemTheme.addEventListener('change', renderTheme);
+themeButton.onclick = () => {
+  chosenTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(themeKey, chosenTheme); } catch { /* Keep this choice in memory. */ }
+  renderTheme();
+};
+persist(state);
 void spritesReady.then(() => {
   paintBasket($('nap-basket'));
   render();
 });
 
 const roomCare = mountRoomCare(device, feedback, actor, giveCare);
+litterBox.onclick = cleanButton.onclick = cleanRoomLitter;
+vetButton.onclick = takeNolanToVet;
 document.querySelectorAll('[data-dialog]').forEach((button) => {
   button.onclick = () => openDialog(button.dataset.dialog);
 });
@@ -624,6 +823,10 @@ dialog.addEventListener('close', () => {
   dialogContent.replaceChildren();
 });
 $('camera').onclick = () => takePhoto();
+deskGallery.onclick = () => {
+  window.focus();
+  openDialog('desk');
+};
 floatButton.setAttribute('aria-label', 'Abrir ventana flotante');
 floatButton.onclick = openFloat;
 $('restore').onclick = $('return-window').onclick = () => floatingWindow?.close();

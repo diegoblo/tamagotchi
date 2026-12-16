@@ -1,4 +1,4 @@
-import { paintCat, spritesReady } from './art.js?v=9';
+import { paintCat, spritesReady } from './art.js?v=17';
 
 export const basketSpot = { x: 25, bottom: 8 };
 
@@ -17,6 +17,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
   let runTime = 0;
   let position = { x: 50, bottom: 3.4 };
   let held = false;
+  let mood = 'well';
   let visit = 0;
   let timeout;
   let frame;
@@ -92,7 +93,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
   }
 
   function schedule(delay = 4900) {
-    if (held || nap || reduced()) return;
+    if (held || nap || mood === 'sick' || reduced()) return;
     later(delay, () => {
       if (room.ownerDocument.hidden) {
         schedule(2300);
@@ -117,7 +118,7 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
   function idle(delay) {
     clearPlan();
     facing = 1;
-    show('idle', 'calm');
+    show(mood === 'sick' ? 'closed' : 'idle', 'calm');
     draw();
     schedule(delay);
   }
@@ -211,6 +212,11 @@ export function mountPetMotion(room, wrap, canvas, announceNap) {
   idle(3200);
   return {
     hold, resume, followBall, react, previewPetting, wake, reconnect,
+    setMood(next) {
+      if (mood === next) return;
+      mood = next;
+      if (!held && !nap) idle();
+    },
     setStage(next) {
       if (stage === next) return;
       stage = next;

@@ -13,8 +13,8 @@ export function roomTime(date = new Date()) {
 }
 
 const frames = new Map();
-export function roomFrame(phase = 'dusk') {
-  const path = phases[phase]?.image ?? phases.dusk.image;
+export function roomFrame(phase = 'dusk', decorated = false) {
+  const path = decorated ? './assets/cuarto-decorable.jpg' : (phases[phase]?.image ?? phases.dusk.image);
   if (!frames.has(path)) {
     const image = new Image();
     image.src = new URL(path, import.meta.url).href;

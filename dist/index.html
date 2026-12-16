@@ -11,14 +11,15 @@
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=9">
-  <script type="module" src="./app.js?v=9"></script>
+  <link rel="stylesheet" href="./styles.css?v=17">
+  <script type="module" src="./app.js?v=17"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="top-inner">
       <a class="brand" href="./"><span class="brand-icon" data-icon="paw"></span><span>Nolan <em>de bolsillo</em></span></a>
       <nav class="tools" aria-label="Controles de la aplicación">
+        <button id="theme" class="icon-button" type="button" aria-label="Modo oscuro" aria-pressed="false" title="Modo oscuro"><span data-icon="moon"></span></button>
         <button id="sound" class="icon-button" type="button" aria-label="Activar música" aria-pressed="false" title="Música"><span data-icon="muted"></span></button>
         <button id="account" class="button account" type="button" data-dialog="account" aria-label="Cuenta y sincronización"><span data-icon="cloud"></span><span>Cuenta</span></button>
         <button id="install" class="button install" type="button"><span data-icon="download"></span><span>Instalar</span></button>
@@ -44,13 +45,21 @@
             <div class="console-head">
               <span><i></i> EL CUARTO DE NOLAN</span>
               <span id="stage-badge" class="stage-badge">Bebé</span>
+              <button id="decorate" class="button decorate-trigger" type="button" aria-expanded="false" aria-controls="decor-editor"><span data-icon="artwork"></span><span>Decorar</span></button>
               <button id="floating-sound" class="icon-button mini-close" type="button" aria-label="Activar música" aria-pressed="false" title="Música"><span data-icon="muted"></span></button>
               <button id="return-window" type="button" class="icon-button mini-close" title="Volver a la ventana principal" aria-label="Volver a la ventana principal"><span data-icon="pip"></span></button>
             </div>
             <div class="room" id="room">
               <img src="./assets/cuarto-dia.jpg" class="backdrop" id="backdrop" alt="" draggable="false">
+              <img src="./assets/cuarto-decorable.jpg" class="backdrop decor-backdrop" alt="" draggable="false">
               <div id="room-shade" class="room-shade"></div>
+              <div id="decor-layer" class="decor-layer" aria-label="Objetos del cuarto"></div>
               <span class="room-clock" id="room-clock"><span id="clock-icon" data-icon="sun"></span> <span id="clock">En casa</span></span>
+              <span class="litter-status" id="litter-status" role="status" hidden></span>
+              <button id="desk-gallery" class="desk-gallery" type="button" aria-label="Ver lo que hay colgado en el escritorio" hidden></button>
+              <button id="litter-box" class="litter-box" type="button" title="Limpiar el arenero" aria-label="Limpiar el arenero" aria-describedby="litter-status">
+                <canvas width="48" height="26" aria-hidden="true"></canvas>
+              </button>
               <canvas id="nap-basket" class="nap-basket" width="144" height="144" aria-hidden="true"></canvas>
               <div class="pet-wrap" id="pet-wrap">
                 <div class="pet-shadow"></div>
@@ -68,16 +77,54 @@
             </div>
             <div class="console-foot">
               <span class="pet-message" id="pet-message" role="status" aria-live="polite">Nolan se despereza. ¡Hola, Tania!</span>
+              <button id="vet" class="button vet" type="button" aria-label="Llevar a Nolan al veterinario" hidden><span data-icon="vet"></span>Veterinario</button>
               <span class="speaker" aria-hidden="true"></span>
               <button id="cancel-care" class="icon-button cancel-care" type="button" aria-label="Salir del cuidado" hidden><span data-icon="close"></span></button>
             </div>
           </div>
 
+          <section id="decor-editor" class="decor-editor panel" hidden aria-labelledby="decor-title">
+            <div class="decor-heading">
+              <h2 id="decor-title">Decorar el cuarto</h2>
+              <div class="decor-actions">
+                <button id="decor-cancel" class="button" type="button">Cancelar</button>
+                <button id="decor-save" class="button primary" type="button">Guardar cuarto</button>
+              </div>
+            </div>
+            <p class="decor-hint" id="decor-hint">Elige una pieza y arrástrala a tu gusto. También puedes tocar el lugar donde quieres ponerla o moverla con las flechas.</p>
+            <div id="decor-selection" class="decor-selection" hidden>
+              <strong id="decor-selected-name"></strong>
+              <div class="decor-actions">
+                <button id="decor-smaller" class="icon-button" type="button" aria-label="Hacer más pequeño" title="Hacer más pequeño">−</button>
+                <button id="decor-larger" class="icon-button" type="button" aria-label="Hacer más grande" title="Hacer más grande">+</button>
+                <button id="decor-flip" class="button" type="button">Voltear</button>
+                <button id="decor-remove" class="button" type="button">Quitar</button>
+              </div>
+            </div>
+            <div class="decor-filters" aria-label="Colecciones del catálogo">
+              <button class="button" type="button" data-decor-group="furniture" aria-pressed="true">Muebles</button>
+              <button class="button" type="button" data-decor-group="accents" aria-pressed="false">Detalles</button>
+              <button class="button winter-filter" type="button" data-decor-group="winter" aria-pressed="false"><span data-icon="sparkle"></span>Navidad</button>
+            </div>
+            <p id="decor-season" class="decor-season" hidden>Navidad en casa · del 1 de diciembre al 6 de enero</p>
+            <div id="decor-catalog" class="decor-catalog"></div>
+            <div class="decor-bottom">
+              <span id="decor-status" role="status"></span>
+              <div class="decor-actions">
+                <button id="decor-undo" class="button" type="button" disabled>Deshacer</button>
+                <button id="decor-empty" class="button" type="button">Vaciar</button>
+                <button id="decor-original" class="button" type="button">Cuarto original</button>
+              </div>
+            </div>
+          </section>
+
           <div class="care-actions" aria-label="Acciones de cuidado">
             <button type="button" data-care="food" aria-pressed="false" class="care food"><span class="action-icon" data-icon="bowl"></span>Comer</button>
             <button type="button" data-care="play" aria-pressed="false" class="care play"><span class="action-icon" data-icon="game"></span>Jugar</button>
             <button type="button" data-care="love" aria-pressed="false" class="care love"><span class="action-icon" data-icon="hand"></span>Mimos</button>
+            <button type="button" data-care="brush" aria-pressed="false" class="care brush"><span class="action-icon" data-icon="brush"></span>Cepillar</button>
             <button type="button" data-care="rest" aria-pressed="false" class="care rest"><span class="action-icon" data-icon="moon"></span><span id="rest-label">Siesta</span></button>
+            <button type="button" id="clean" class="care clean" aria-label="Limpiar el arenero" aria-describedby="litter-status"><span class="action-icon" data-icon="scoop"></span>Limpiar</button>
           </div>
           <div class="floating-meters" id="floating-meters" aria-label="Estado de Nolan"></div>
         </section>
@@ -92,6 +139,7 @@
           <div><h2 id="studio-title">El rincón de Tania</h2><p>Dibuja con Nolan o échale una partida.</p></div>
           <div class="studio-actions">
             <button class="button" type="button" data-dialog="drawing"><span data-icon="pencil"></span> Dibujar</button>
+            <button class="button" type="button" data-dialog="drawings"><span data-icon="artwork"></span> Dibujos</button>
             <button class="button" type="button" data-dialog="arcade"><span data-icon="game"></span> Arcade</button>
           </div>
         </section>

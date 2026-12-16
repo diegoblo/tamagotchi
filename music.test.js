@@ -2,11 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setMusicMood, toggleMusic } from './dist/music.js';
 
-test('a nap starts a different tune when music is on and keeps silence when muted', async (context) => {
+test('music crossfades every three minutes, switches for naps and stays muted', async (context) => {
   const tones = [];
+  const fades = [];
+  let audio;
+  let tick;
   class AudioContext {
     currentTime = 0;
     destination = {};
+
+    constructor() { audio = this; }
 
     resume() {}
 
@@ -15,8 +20,8 @@ test('a nap starts a different tune when music is on and keeps silence when mute
         gain: {
           cancelScheduledValues() {},
           setValueAtTime() {},
-          setTargetAtTime() {},
-          linearRampToValueAtTime() {},
+          cancelAndHoldAtTime() {},
+          linearRampToValueAtTime(value, time) { fades.push({ value, time }); },
           exponentialRampToValueAtTime() {}
         },
         connect() {},
@@ -35,7 +40,7 @@ test('a nap starts a different tune when music is on and keeps silence when mute
   }
 
   context.mock.method(globalThis, 'setTimeout', () => 0);
-  context.mock.method(globalThis, 'setInterval', () => 1);
+  context.mock.method(globalThis, 'setInterval', (callback) => { tick = callback; return 1; });
   context.mock.method(globalThis, 'clearInterval', () => {});
   const original = globalThis.AudioContext;
   globalThis.AudioContext = AudioContext;
@@ -50,6 +55,15 @@ test('a nap starts a different tune when music is on and keeps silence when mute
     setMusicMood('day');
     assert.equal(tones[changeAt].wave, 'triangle');
     assert.ok(tones[changeAt].frequency < 550);
+
+    audio.currentTime = 179;
+    tick();
+    assert.equal(fades.some(({ time }) => time > 180), false);
+    audio.currentTime = 180;
+    tick();
+    assert.deepEqual(fades.slice(-2).map(({ value }) => value), [0, 1]);
+    assert.ok(fades.slice(-2).every(({ time }) => time > 187 && time < 187.1));
+    assert.ok(tones.some(({ wave, frequency }) => wave === 'triangle' && Math.abs(frequency - 392) < 1));
 
     assert.equal(await toggleMusic(), false);
     const mutedAt = tones.length;

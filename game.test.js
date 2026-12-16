@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { care, dayKey, growthMood, mergeSaves, meter, newGame, progress, readSave } from './dist/game.js';
+import { care, dayKey, growthMood, hangOnDesk, litterStatus, mergeSaves, meter, newGame, progress, readSave, saveDrawing, startLitter, visitVet } from './dist/game.js';
 import { roomTime } from './dist/lighting.js';
 
 const date = (offset) => new Date(2026, 11, 15 + offset, 13);
@@ -77,6 +77,75 @@ test('different devices merge care, photos and high scores without reviving an e
   assert.equal(merged.drawing, '');
   assert.equal(merged.arcadeBest, 3);
   assert.equal(merged.flightBest, 7);
+});
+
+const hour = (offset) => date(0).getTime() + offset * 3_600_000;
+
+test('a dirty litter box affects mood and cleaning counts only when the box has been used', () => {
+  const game = newGame(hour(0));
+  assert.equal(care(game, 'clean', new Date(hour(1))), game);
+  assert.deepEqual(litterStatus(game, hour(2)), { waste: 1, mood: 'well' });
+  assert.deepEqual(litterStatus(game, hour(8)), { waste: 3, mood: 'sad' });
+  const cleaned = care(care(game, 'food', new Date(hour(8))), 'clean', new Date(hour(8)));
+  assert.deepEqual(litterStatus(cleaned, hour(8)), { waste: 0, mood: 'well' });
+  assert.equal(progress(cleaned, new Date(hour(8))).total, 1);
+  assert.equal(care(cleaned, 'clean', new Date(hour(9))), cleaned);
+});
+
+test('cleaning after illness still requires a vet visit, including after reload and sync', () => {
+  const game = newGame(hour(0));
+  assert.equal(litterStatus(game, hour(25)).mood, 'sad');
+  assert.equal(visitVet(game, hour(25)), game);
+  assert.equal(litterStatus(game, hour(26)).mood, 'sick');
+  const cleaned = care(game, 'clean', new Date(hour(26)));
+  const reloaded = readSave(JSON.stringify(cleaned));
+  assert.deepEqual(litterStatus(reloaded, hour(27)), { waste: 0, mood: 'sick' });
+  const treated = visitVet(reloaded, hour(27));
+  const merged = mergeSaves(cleaned, treated);
+  assert.deepEqual(mergeSaves(treated, cleaned), merged);
+  assert.deepEqual(litterStatus(merged, hour(27)), { waste: 0, mood: 'well' });
+  assert.deepEqual(litterStatus(merged, hour(29)), { waste: 1, mood: 'well' });
+});
+
+test('older saves start with a clean litter box and concurrent cleanups merge by time', () => {
+  const legacy = { ...newGame(hour(-100)), litter: undefined };
+  const loaded = readSave(JSON.stringify(legacy));
+  const game = startLitter(loaded, hour(0));
+  assert.equal(game.started, hour(-100));
+  assert.deepEqual(litterStatus(game, hour(0)), { waste: 0, mood: 'well' });
+  const early = care(game, 'clean', new Date(hour(2)));
+  const late = care(game, 'clean', new Date(hour(3)));
+  const merged = mergeSaves(early, late);
+  assert.deepEqual(mergeSaves(late, early), merged);
+  assert.deepEqual(litterStatus(merged, hour(4)), { waste: 1, mood: 'well' });
+  assert.deepEqual(mergeSaves(merged, loaded), merged);
+});
+
+test('saved drawings and pinned Polaroids survive reload and merge without reviving an unpinned item', () => {
+  const game = newGame(hour(0));
+  const photo = { id: 'photo', time: hour(1), offset: -60, stage: 1 };
+  const drawing = { id: 'drawing', time: hour(2), image: 'data:image/png;base64,AAAA' };
+  const first = hangOnDesk(game, 'photo', photo, hour(2));
+  const second = hangOnDesk(saveDrawing(game, drawing), 'drawing', drawing, hour(3));
+  const merged = readSave(JSON.stringify(mergeSaves(first, second)));
+  assert.deepEqual(merged.drawings, [drawing]);
+  assert.deepEqual(merged.desk.photo.item, photo);
+  assert.deepEqual(merged.desk.drawing.item, drawing);
+  const removed = hangOnDesk(merged, 'photo', null, hour(4));
+  assert.equal(mergeSaves(removed, first).desk.photo.item, null);
+  assert.equal(mergeSaves(first, removed).desk.photo.item, null);
+});
+
+test('only the five newest drawings stay in the collection while a hung drawing remains on the desk', () => {
+  let game = newGame(hour(0));
+  const original = { id: 'original', time: hour(0), image: 'data:image/png;base64,AAAA' };
+  game = hangOnDesk(saveDrawing(game, original), 'drawing', original, hour(0));
+  for (let index = 1; index <= 6; index++) {
+    game = saveDrawing(game, { ...original, id: String(index), time: hour(index) });
+  }
+  const loaded = readSave(JSON.stringify(game));
+  assert.deepEqual(loaded.drawings.map(({ id }) => id), ['6', '5', '4', '3', '2']);
+  assert.deepEqual(loaded.desk.drawing.item, original);
 });
 
 test('the local 24-hour clock distinguishes late morning from late evening', () => {
