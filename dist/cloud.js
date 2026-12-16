@@ -1,4 +1,4 @@
-import { SAVE_KEY, mergeSaves, readSave } from './game.js?v=25';
+import { SAVE_KEY, mergeSaves, readSave } from './game.js?v=27';
 
 const SESSION_KEY = 'nolan-de-bolsillo.account.v1';
 const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';

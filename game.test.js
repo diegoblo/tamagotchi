@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { care, dayKey, growthMood, hangOnDesk, litterStatus, mergeSaves, meter, newGame, progress, readSave, saveDrawing, saveRoomStyle, startLitter, visitVet } from './dist/game.js';
+import { care, dayKey, growthMood, hangOnDesk, litterContents, litterStatus, mergeSaves, meter, newGame, progress, readSave, saveDrawing, saveRoomStyle, scoopLitter, startLitter, visitVet } from './dist/game.js';
 import { roomTime } from './dist/lighting.js';
 
 const date = (offset) => new Date(2026, 11, 15 + offset, 13);
@@ -80,6 +80,22 @@ test('different devices merge care, photos and high scores without reviving an e
 });
 
 const hour = (offset) => date(0).getTime() + offset * 3_600_000;
+
+test('the scoop removes one specific drop, and only finishing the box counts as care', () => {
+  const game = newGame(hour(0));
+  const date = new Date(hour(6));
+  const { drops } = litterContents(game, date.getTime());
+  const partlyClean = scoopLitter(game, drops[1], date);
+  assert.deepEqual(litterContents(partlyClean, hour(6)).drops, [drops[0], drops[2]]);
+  assert.equal(scoopLitter(partlyClean, drops[1], date), partlyClean);
+  assert.equal(partlyClean.lastCare.clean, undefined);
+  const otherDevice = scoopLitter(game, drops[2], date);
+  const merged = readSave(JSON.stringify(mergeSaves(partlyClean, otherDevice)));
+  assert.deepEqual(litterContents(merged, hour(6)).drops, [drops[0]]);
+  const clean = scoopLitter(merged, drops[0], date);
+  assert.equal(litterStatus(clean, hour(6)).waste, 0);
+  assert.equal(clean.lastCare.clean, hour(6));
+});
 
 test('furniture views and sizes survive saving alongside layouts created before views existed', () => {
   const game = newGame(hour(0));

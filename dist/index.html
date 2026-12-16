@@ -11,8 +11,8 @@
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=25">
-  <script type="module" src="./app.js?v=25"></script>
+  <link rel="stylesheet" href="./styles.css?v=27">
+  <script type="module" src="./app.js?v=27"></script>
 </head>
 <body>
   <header class="topbar">
@@ -58,9 +58,10 @@
               <span class="room-clock" id="room-clock"><span id="clock-icon" data-icon="sun"></span> <span id="clock">En casa</span></span>
               <span class="litter-status" id="litter-status" role="status" hidden></span>
               <button id="desk-gallery" class="desk-gallery" type="button" aria-label="Ver lo que hay colgado en el escritorio" hidden></button>
-              <button id="litter-box" class="litter-box" type="button" title="Limpiar el arenero" aria-label="Limpiar el arenero" aria-describedby="litter-status">
+              <div id="litter-box" class="litter-box" role="group" aria-label="Arenero" aria-describedby="litter-status">
                 <canvas width="48" height="26" aria-hidden="true"></canvas>
-              </button>
+                <div id="litter-drops" hidden></div>
+              </div>
               <canvas id="nap-basket" class="nap-basket" width="144" height="144" aria-hidden="true"></canvas>
               <div class="pet-wrap" id="pet-wrap">
                 <div class="pet-shadow"></div>
@@ -128,7 +129,7 @@
             <button type="button" data-care="love" aria-pressed="false" class="care love"><span class="action-icon" data-icon="hand"></span>Mimos</button>
             <button type="button" data-care="brush" aria-pressed="false" class="care brush"><span class="action-icon" data-icon="brush"></span>Cepillar</button>
             <button type="button" data-care="rest" aria-pressed="false" class="care rest"><span class="action-icon" data-icon="moon"></span><span id="rest-label">Siesta</span></button>
-            <button type="button" id="clean" class="care clean" aria-label="Limpiar el arenero" aria-describedby="litter-status"><span class="action-icon" data-icon="scoop"></span>Limpiar</button>
+            <button type="button" id="clean" class="care clean" aria-label="Limpiar el arenero" aria-pressed="false" aria-describedby="litter-status"><span class="action-icon" data-icon="scoop"></span>Limpiar</button>
           </div>
           <div class="floating-meters" id="floating-meters" aria-label="Estado de Nolan"></div>
         </section>
@@ -171,7 +172,7 @@
           </button>
         </section>
         <section id="decor-carrier" class="panel decor-carrier" hidden aria-label="Nolan espera en su transportín">
-          <div class="carrier-scene"><img src="./assets/transportin.png" alt=""><canvas id="carrier-cat" width="96" height="96" aria-hidden="true"></canvas><span class="carrier-door" aria-hidden="true"></span><span class="carrier-paw" aria-hidden="true"></span></div>
+          <div class="carrier-scene"><img src="./assets/transportin.png" alt=""><canvas id="carrier-cat" width="96" height="96" aria-hidden="true"></canvas><canvas id="carrier-reaching" width="96" height="96" aria-hidden="true"></canvas><span class="carrier-door" aria-hidden="true"></span></div>
           <p>Nolan espera a que termines de decorar.</p>
         </section>
       </aside>

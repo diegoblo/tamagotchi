@@ -6,7 +6,7 @@ Una mascota virtual de escritorio para Tania, inspirada en los Tamagotchi. Cuida
 
 - Nolan pasa por cuatro etapas al completar 0, 7, 14 y 21 días de cuidados. Para completar un día hay que hacer dos cuidados distintos. Los días pueden ser no consecutivos.
 - Puedes darle de comer, jugar con la pelota, mimarlo, cepillarlo o acostarlo en su cestita. **Mimos** y **Cepillar** rellenan Cariño y terminan cuando sueltas el ratón o levantas el dedo de la pantalla.
-- Nolan usa el arenero cada dos horas. Puedes tocarlo en el cuarto o pulsar **Limpiar** para recuperar Limpieza. Si el arenero lleva sucio seis horas, Nolan se pone triste. A las 24 horas enferma y necesita ir al **Veterinario**. El tiempo también pasa con el juego cerrado.
+- Nolan usa el arenero cada dos horas. Pulsa **Limpiar** para coger la pala y toca cada caquita para recogerla. Puedes mover el arenero desde **Decorar**. Si lleva sucio seis horas, Nolan se pone triste. A las 24 horas enferma y necesita ir al **Veterinario**. El tiempo también pasa con el juego cerrado.
 - El juego incluye un álbum de Polaroids con la fecha y la hora de cada foto, un bloc de dibujo y dos minijuegos, **Sigue la huella** y **Entre nubes**. Puedes guardar hasta cinco dibujos y colgar una Polaroid y un dibujo a la vez sobre el escritorio. Las Polaroids y el lienzo se pueden descargar en PNG.
 - El cuarto cambia con la hora local del dispositivo. Puedes activar o desactivar el modo oscuro desde la barra superior.
 - La música combina cuatro temas originales de lo-fi hip hop con un fundido de siete segundos cada tres minutos. Las siestas tienen su propia música tranquila y respetan el control de silencio.
@@ -49,6 +49,8 @@ Necesitas Node.js 22.13 o posterior. Ejecuta `npm start` desde la raíz y abre [
 Al actualizar archivos de la PWA, incrementa la versión de la caché en `dist/sw.js` y la de las URLs de los módulos y la hoja de estilos. El guardado del navegador se conserva entre versiones en el mismo origen.
 
 ## Arte
+
+La [hoja de poses del rascador y el transportín](dist/assets/nolan-rascador.png) se generó con ImageGen a partir de los sprites originales. El encargo incluyó dos fotogramas de trepar, una pose acurrucada y otra con una pata delantera levantada para cada una de las cuatro edades de Nolan.
 
 El [transportín lila](dist/assets/transportin.png) se generó con ImageGen como un sprite frontal con la abertura vacía para superponer a Nolan y la rejilla animada. ImageGen también creó vistas [traseras de los muebles](dist/assets/decor-muebles-rear.png) y [de tres cuartos](dist/assets/decor-muebles-angle.png), con el mismo orden y paleta de los catálogos. El encargo se repitió para [Navidad](dist/assets/decor-navidad-rear.png) y [Rincón de Tania](dist/assets/decor-rincon-tania-angle.png).
 

@@ -130,7 +130,7 @@ export function readDecor(pieces) {
 
 function readRoomStyle(style) {
   if (!validTime(style?.updated) || (style.pieces !== null && !Array.isArray(style.pieces))) return null;
-  return { updated: style.updated, pieces: readDecor(style.pieces), bed: readBed(style.bed) };
+  return { updated: style.updated, pieces: readDecor(style.pieces), bed: readBed(style.bed), litterBox: readBed(style.litterBox) };
 }
 
 function readBed(bed) {
@@ -144,10 +144,10 @@ function newerRoomStyle(first, second) {
   return JSON.stringify(first?.pieces) > JSON.stringify(second?.pieces) ? first : second ?? null;
 }
 
-export function saveRoomStyle(state, pieces, now = Date.now(), room = 'studio', bed) {
+export function saveRoomStyle(state, pieces, now = Date.now(), room = 'studio', bed, litterBox) {
   const key = room === 'corner' ? 'cornerStyle' : 'roomStyle';
   const updated = Math.max(now, (state[key]?.updated ?? -1) + 1);
-  return { ...state, [key]: { updated, pieces: readDecor(pieces), bed: readBed(bed ?? state[key]?.bed) } };
+  return { ...state, [key]: { updated, pieces: readDecor(pieces), bed: readBed(bed ?? state[key]?.bed), litterBox: readBed(litterBox ?? state[key]?.litterBox) } };
 }
 
 function readActiveRoom(value) {
@@ -248,10 +248,14 @@ function readLitter(value) {
   const since = value.since;
   const treated = validTime(value.treated) && value.treated >= since ? value.treated : null;
   const cleaned = Array.isArray(value.cleaned) ? value.cleaned : [];
+  const scooped = Array.isArray(value.scooped) ? value.scooped : [];
+  const validScoops = scooped.filter((entry) => entry && validTime(entry.drop) && validTime(entry.at) && entry.drop > (treated ?? since) && entry.at >= entry.drop)
+    .sort((a, b) => a.at - b.at || a.drop - b.drop);
   return {
     since,
     treated,
-    cleaned: [...new Set(cleaned.filter((time) => validTime(time) && time > (treated ?? since)))].sort((a, b) => a - b)
+    cleaned: [...new Set(cleaned.filter((time) => validTime(time) && time > (treated ?? since)))].sort((a, b) => a - b),
+    scooped: [...new Map(validScoops.reverse().map(({ drop, at }) => [drop, { drop, at }])).values()].reverse()
   };
 }
 
@@ -261,7 +265,8 @@ function mergeLitter(first, second) {
   return readLitter({
     since: Math.min(first.since, second.since),
     treated: Math.max(first.treated ?? -1, second.treated ?? -1),
-    cleaned: [...first.cleaned, ...second.cleaned]
+    cleaned: [...first.cleaned, ...second.cleaned],
+    scooped: [...(first.scooped ?? []), ...(second.scooped ?? [])]
   });
 }
 
@@ -270,23 +275,45 @@ export function startLitter(state, now = Date.now()) {
   return { ...state, litter: { since: now, treated: null, cleaned: [] } };
 }
 
-export function litterStatus(state, now = Date.now()) {
+export function litterContents(state, now = Date.now()) {
   const litter = state.litter;
-  if (litter?.since == null) return { waste: 0, mood: 'well' };
-  let cleanSince = litter.treated ?? litter.since;
+  if (litter?.since == null) return { drops: [], mood: 'well' };
+  let next = (litter.treated ?? litter.since) + LITTER_INTERVAL;
+  let drops = [];
   let sick = false;
-  // Replay cleanings from all devices so overlapping cleanups count only once.
-  for (const time of litter.cleaned) {
-    if (time > now) break;
-    const dirtyFor = time - cleanSince - LITTER_INTERVAL;
-    if (dirtyFor < 0) continue;
-    sick ||= dirtyFor >= LITTER_SICK_DELAY;
-    cleanSince = time;
+  function fill(time) {
+    const arrivals = Math.max(0, Math.floor((time - next) / LITTER_INTERVAL) + 1);
+    const available = Math.min(3 - drops.length, arrivals);
+    for (let index = 0; index < available; index++) drops.push(next + index * LITTER_INTERVAL);
+    next += arrivals * LITTER_INTERVAL;
+    sick ||= drops.length > 0 && time - drops[0] >= LITTER_SICK_DELAY;
   }
-  const dirtyFor = now - cleanSince - LITTER_INTERVAL;
-  const waste = Math.max(0, Math.min(3, 1 + Math.floor(dirtyFor / LITTER_INTERVAL)));
-  if (sick || dirtyFor >= LITTER_SICK_DELAY) return { waste, mood: 'sick' };
-  return { waste, mood: dirtyFor >= LITTER_SAD_DELAY ? 'sad' : 'well' };
+  const actions = [...litter.cleaned.map((at) => ({ at })), ...(litter.scooped ?? [])].sort((a, b) => a.at - b.at);
+  for (const action of actions) {
+    if (action.at > now) break;
+    fill(action.at);
+    if (action.drop !== undefined) drops = drops.filter((drop) => drop !== action.drop);
+    else if (drops.length) {
+      drops = [];
+      next = action.at + LITTER_INTERVAL;
+    }
+  }
+  fill(now);
+  return { drops, mood: sick ? 'sick' : now - drops[0] >= LITTER_SAD_DELAY ? 'sad' : 'well' };
+}
+
+export function litterStatus(state, now = Date.now()) {
+  const { drops, mood } = litterContents(state, now);
+  return { waste: drops.length, mood };
+}
+
+export function scoopLitter(state, drop, date = new Date()) {
+  const at = date.getTime();
+  const { drops } = litterContents(state, at);
+  if (!drops.includes(drop)) return state;
+  if (drops.length === 1) return care(state, 'clean', date);
+  const litter = readLitter({ ...state.litter, scooped: [...(state.litter.scooped ?? []), { drop, at }] });
+  return { ...state, litter };
 }
 
 export function visitVet(state, now = Date.now()) {

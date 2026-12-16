@@ -39,7 +39,9 @@ const basket = new Image();
 basket.src = new URL('./assets/nolan-cestita.png', import.meta.url).href;
 const motion = new Image();
 motion.src = new URL('./assets/nolan-movimiento.png', import.meta.url).href;
-export const spritesReady = Promise.allSettled([sprites.decode(), motion.decode(), basket.decode()]);
+const special = new Image();
+special.src = new URL('./assets/nolan-rascador.png', import.meta.url).href;
+export const spritesReady = Promise.allSettled([sprites.decode(), motion.decode(), basket.decode(), special.decode()]);
 const CELL = 144;
 const motionColumns = { 'step-a': 0, 'step-b': 1, groom: 2, closed: 3 };
 
@@ -61,7 +63,9 @@ export function paintBasket(canvas) {
   frame(canvas, basket, 0);
 }
 
-export function paintLitter(canvas, waste) {
+export const litterPilePositions = [[20, 10], [31, 11], [11, 11]];
+
+export function paintLitter(canvas, slots) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const fill = (color, x, y, width, height) => {
@@ -80,7 +84,8 @@ export function paintLitter(canvas, waste) {
   for (const [x, y] of [[11, 11], [17, 12], [23, 10], [29, 13], [36, 11]]) {
     fill('#be916d', x, y, 2, 1);
   }
-  for (const [x, y] of [[20, 10], [31, 11], [11, 11]].slice(0, waste)) {
+  for (const index of slots) {
+    const [x, y] = litterPilePositions[index];
     fill('#67402f', x, y + 2, 6, 2);
     fill('#67402f', x + 1, y + 1, 4, 2);
     fill('#a56945', x + 2, y, 2, 2);
@@ -91,6 +96,19 @@ export function paintLitter(canvas, waste) {
 }
 
 export function paintCat(canvas, stage, { pose = 'idle', facing = 1 } = {}) {
+  const specialRow = { 'climb-a': 0, 'climb-b': 1, 'tree-sleep': 2, 'carrier-reach': 3 }[pose];
+  if (specialRow !== undefined && special.naturalWidth) {
+    const size = special.naturalWidth / 4;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (facing === -1) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+    const offset = pose === 'tree-sleep' ? Math.round(canvas.height * .13) : 0;
+    ctx.drawImage(special, size * stage, size * specialRow, size, size, 0, offset, canvas.width, canvas.height);
+    ctx.restore();
+    return;
+  }
   const column = motionColumns[pose];
   if (pose === 'sleep' && basket.naturalWidth) frame(canvas, basket, stage + 1);
   else if (Number.isInteger(column) && motion.naturalWidth) frame(canvas, motion, column, stage, facing);

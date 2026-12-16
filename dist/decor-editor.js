@@ -1,5 +1,5 @@
-import { DECOR_LIMIT } from './game.js?v=25';
-import { decorCatalog, decorDepth, decorThumbnail, decorWidth, starterCorner, starterDecor } from './decor-art.js?v=25';
+import { DECOR_LIMIT } from './game.js?v=27';
+import { decorCatalog, decorDepth, decorThumbnail, decorWidth, starterCorner, starterDecor } from './decor-art.js?v=27';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const position = (x, y) => ({ x: Math.round(clamp(x, 3, 97) * 10) / 10, y: Math.round(clamp(y, 9, 97) * 10) / 10 });
@@ -8,7 +8,7 @@ function christmas(date = new Date()) {
   return date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() <= 6);
 }
 
-export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed, save, beforeOpen, afterClose }) {
+export function mountDecorEditor(device, { activeRoom, read, readFixture, previewFixture, save, beforeOpen, afterClose }) {
   const document = device.ownerDocument;
   const get = (id) => device.querySelector(`#${id}`);
   const room = get('room');
@@ -23,28 +23,33 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
   const larger = get('decor-larger');
   const view = get('decor-view');
   const nodes = new Map();
-  const bedButton = document.createElement('button');
-  bedButton.type = 'button';
-  bedButton.className = 'decor-object decor-bed';
-  bedButton.dataset.piece = 'bed';
-  bedButton.setAttribute('aria-label', 'Cama de Nolan');
-  layer.append(bedButton);
+  const fixtures = new Map([['bed', 'Cama de Nolan'], ['litterBox', 'Arenero']].map(([id, label]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'decor-object decor-bed';
+    if (id === 'litterBox') button.classList.add('decor-litter-box');
+    button.dataset.piece = id;
+    button.setAttribute('aria-label', label);
+    layer.append(button);
+    return [id, button];
+  }));
   const history = [];
   let editing = false;
   let editingRoom;
   let group = 'furniture';
   let draft = null;
-  let bed;
+  let fixturePositions;
   let selected;
   let dragging;
   let catalogDrag;
   let serial = 0;
-  const selectedPiece = () => selected === 'bed' ? bed : draft?.find(({ id }) => id === selected);
+  const selectedPiece = () => fixturePositions?.[selected] ?? draft?.find(({ id }) => id === selected);
 
-  function showBed(piece) {
-    previewBed(piece);
-    bedButton.style.left = `${piece.x}%`;
-    bedButton.style.top = `${piece.y}%`;
+  function showFixture(piece) {
+    previewFixture(piece.id, piece);
+    const button = fixtures.get(piece.id);
+    button.style.left = `${piece.x}%`;
+    button.style.top = `${piece.y}%`;
   }
 
   function applyPosition(button, piece) {
@@ -56,7 +61,7 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
   }
 
   function focusPiece() {
-    (selected === 'bed' ? bedButton : nodes.get(selected))?.focus({ preventScroll: true });
+    (fixtures.get(selected) ?? nodes.get(selected))?.focus({ preventScroll: true });
   }
 
   function render() {
@@ -64,9 +69,11 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
     const pieces = (editing ? draft : read(scene)) ?? (scene === 'corner' ? starterCorner : null);
     room.dataset.scene = scene;
     get('room-choice').value = scene;
-    bedButton.hidden = !editing;
-    bedButton.setAttribute('aria-pressed', String(editing && selected === 'bed'));
-    showBed(editing ? bed : readBed(scene));
+    for (const [id, button] of fixtures) {
+      button.hidden = !editing;
+      button.setAttribute('aria-pressed', String(editing && selected === id));
+      showFixture(editing ? fixturePositions[id] : { id, ...readFixture(scene, id) });
+    }
     room.classList.toggle('customized', pieces !== null);
     for (const [id, button] of nodes) {
       if (pieces?.some((piece) => piece.id === id)) continue;
@@ -82,6 +89,7 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
         button.className = 'decor-object';
         button.type = 'button';
         button.dataset.piece = piece.id;
+        button.dataset.decorObject = piece.type;
         button.setAttribute('aria-label', item.label);
         const handle = document.createElement('span');
         handle.className = 'decor-resize';
@@ -118,8 +126,8 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
     const piece = selectedPiece();
     selection.hidden = !piece;
     if (piece) {
-      get('decor-selected-name').textContent = selected === 'bed' ? 'Cama de Nolan' : decorCatalog[piece.type]?.label ?? '';
-      selection.classList.toggle('bed-selected', selected === 'bed');
+      get('decor-selected-name').textContent = fixtures.get(selected)?.getAttribute('aria-label') ?? decorCatalog[piece.type]?.label ?? '';
+      selection.classList.toggle('bed-selected', fixtures.has(selected));
       smaller.disabled = piece.scale <= .55;
       larger.disabled = piece.scale >= 1.65;
       view.value = piece.flip ? 'flip' : piece.view ?? (piece.type === 'stool' ? 'rear' : 'front');
@@ -128,12 +136,12 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
   }
 
   function remember() {
-    history.push({ draft, selected, bed });
+    history.push({ draft, selected, fixturePositions });
     if (history.length > 30) history.shift();
   }
 
   function replacePiece(piece) {
-    if (piece.id === 'bed') bed = { id: 'bed', x: clamp(piece.x, 14, 86), y: clamp(piece.y, 62, 97) };
+    if (fixtures.has(piece.id)) fixturePositions = { ...fixturePositions, [piece.id]: { id: piece.id, x: clamp(piece.x, 14, 86), y: clamp(piece.y, 62, 97) } };
     else draft = draft.map((item) => item.id === piece.id ? piece : item);
     render();
   }
@@ -197,7 +205,7 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
     beforeOpen();
     editing = true;
     editingRoom = activeRoom();
-    bed = { id: 'bed', ...readBed(editingRoom) };
+    fixturePositions = Object.fromEntries([...fixtures.keys()].map((id) => [id, { id, ...readFixture(editingRoom, id) }]));
     get('room-choice').disabled = true;
     draft = read(editingRoom) ?? (editingRoom === 'corner' ? starterCorner : starterDecor);
     history.length = 0;
@@ -222,7 +230,7 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
     device.classList.remove('decorating');
     editor.hidden = true;
     afterClose();
-    if (commit) save(draft, scene, bed);
+    if (commit) save(draft, scene, fixturePositions);
     render();
     trigger.focus({ preventScroll: true });
   }
@@ -235,7 +243,7 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
     if (moved && commit) {
       remember();
       replacePiece(moved);
-    } else if (piece.id === 'bed') showBed(piece);
+    } else if (fixtures.has(piece.id)) showFixture(piece);
     else applyPosition(button, piece);
   }
 
@@ -313,7 +321,7 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
     setView(views[(views.indexOf(current) + 1) % views.length]);
   }
   function reorderPiece(front) {
-    if (selected === 'bed' || !selectedPiece()) return;
+    if (fixtures.has(selected) || !selectedPiece()) return;
     const depths = draft.filter(({ id }) => id !== selected).map(decorDepth);
     const depth = front ? Math.max(100, ...depths) + 1 : Math.min(0, ...depths) - 1;
     adjust(() => ({ layer: depth }));
@@ -335,7 +343,7 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
   undo.onclick = () => {
     const previous = history.pop();
     if (!previous) return;
-    ({ draft, selected, bed } = previous);
+    ({ draft, selected, fixturePositions } = previous);
     status.textContent = 'Cambio deshecho.';
     render();
   };
@@ -344,7 +352,7 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
     if (!editing || event.button !== 0 || dragging || event.target.closest('[data-piece-view]')) return;
     const button = event.target.closest('[data-piece]');
     if (!button) return;
-    const piece = button.dataset.piece === 'bed' ? bed : draft?.find(({ id }) => id === button.dataset.piece);
+    const piece = fixturePositions?.[button.dataset.piece] ?? draft?.find(({ id }) => id === button.dataset.piece);
     if (!piece) return;
     selected = piece.id;
     dragging = { piece, button, pointer: event.pointerId, x: event.clientX, y: event.clientY,
@@ -365,10 +373,10 @@ export function mountDecorEditor(device, { activeRoom, read, readBed, previewBed
       const factor = 1 + (dx * width / 2 - dy * height) / ((width / 2) ** 2 + height ** 2);
       dragging.moved = { ...piece, scale: clamp(piece.scale * factor, .55, 1.65) };
     } else dragging.moved = { ...piece, ...position(piece.x + 100 * dx / bounds.width, piece.y + 100 * dy / bounds.height) };
-    if (piece.id === 'bed') {
+    if (fixtures.has(piece.id)) {
       dragging.moved.x = clamp(dragging.moved.x, 14, 86);
       dragging.moved.y = clamp(dragging.moved.y, 62, 97);
-      showBed(dragging.moved);
+      showFixture(dragging.moved);
     } else applyPosition(button, dragging.moved);
   });
   layer.addEventListener('pointerup', (event) => {

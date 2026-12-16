@@ -1,14 +1,14 @@
-import { care, chooseRoom, DRAWING_COUNT, DRAWING_LIMIT, growthMood, hangOnDesk, litterStatus, mergeSaves, meter, needs, progress, readSave, saveDrawing, saveRoomStyle, stages, startLitter, visitVet } from './game.js?v=25';
-import { icon, paintBasket, paintCat, paintLitter, spritesReady } from './art.js?v=25';
-import { setMusicMood, toggleMusic } from './music.js?v=25';
-import { mountRoomCare } from './room-care.js?v=25';
-import { basketSpot, mountPetMotion } from './pet-motion.js?v=25';
-import { mountCloud } from './cloud.js?v=25';
-import { roomFrame, roomTime } from './lighting.js?v=25';
-import { mountFlight } from './flight.js?v=25';
-import { makePolaroid, photoDate } from './polaroid.js?v=25';
-import { mountDecorEditor } from './decor-editor.js?v=25';
-import { starterCorner } from './decor-art.js?v=25';
+import { care, chooseRoom, DRAWING_COUNT, DRAWING_LIMIT, growthMood, hangOnDesk, litterContents, litterStatus, mergeSaves, meter, needs, progress, readSave, saveDrawing, saveRoomStyle, scoopLitter, stages, startLitter, visitVet } from './game.js?v=27';
+import { icon, litterPilePositions, paintBasket, paintCat, paintLitter, spritesReady } from './art.js?v=27';
+import { setMusicMood, toggleMusic } from './music.js?v=27';
+import { mountRoomCare } from './room-care.js?v=27';
+import { basketSpot, mountPetMotion } from './pet-motion.js?v=27';
+import { mountCloud } from './cloud.js?v=27';
+import { roomFrame, roomTime } from './lighting.js?v=27';
+import { mountFlight } from './flight.js?v=27';
+import { makePolaroid, photoDate } from './polaroid.js?v=27';
+import { mountDecorEditor } from './decor-editor.js?v=27';
+import { starterCorner } from './decor-art.js?v=27';
 
 let floatingWindow;
 const $ = (id) => document.getElementById(id) ?? floatingWindow?.document.getElementById(id);
@@ -20,11 +20,17 @@ const effect = $('pet-effect');
 const feedback = $('pet-message');
 const backdrop = $('backdrop');
 const litterBox = $('litter-box');
+const litterDrops = $('litter-drops');
+const dropSlots = [null, null, null];
+let lastLitterCheck = 0;
+let arrivingDrop;
+let cleaning = false;
 const litterLabel = $('litter-status');
 const cleanButton = $('clean');
 const vetButton = $('vet');
 const carrier = $('decor-carrier');
 const carrierCat = $('carrier-cat');
+const carrierReaching = $('carrier-reaching');
 const themeButton = $('theme');
 const device = $('device');
 const dialog = $('dialog');
@@ -126,7 +132,7 @@ function render() {
   room.dataset.stage = String(stage);
   pet.setAttribute('aria-label', `Nolan, gato ${title.toLowerCase()}`);
   actor.setStage(stage);
-  if (!carrier.hidden) paintCat(carrierCat, stage);
+  if (!carrier.hidden) paintCarrier(stage);
   const light = roomTime();
   $('clock').textContent = light.time;
   $('room-clock').setAttribute('aria-label', `Hora local ${light.time}. ${light.label}.`);
@@ -139,6 +145,7 @@ function render() {
   renderLitter(today.includes('clean'));
   renderDesk();
   decorEditor.render();
+  actor.setTree(room.dataset.scene === 'corner' ? room.querySelector('[data-decor-object="cat-tree"]') : null);
 
   for (const key of arcadeKeys) {
     renderMeter(key, meter(state, key));
@@ -175,14 +182,50 @@ function render() {
 }
 
 function renderLitter(cleanedToday) {
-  const { waste, mood } = litterStatus(state);
+  const now = Date.now();
+  const { drops, mood } = litterContents(state, now);
+  const fresh = lastLitterCheck && drops.find((drop) => drop > lastLitterCheck && now - drop < 40_000);
+  lastLitterCheck = now;
+  if (fresh && !arrivingDrop) {
+    arrivingDrop = fresh;
+    actor.useLitter(litterBox, () => {
+      arrivingDrop = undefined;
+      render();
+    });
+  }
+  const visible = drops.filter((drop) => drop !== arrivingDrop);
+  const waste = drops.length;
   const label = mood === 'sick' ? 'Nolan está enfermo' : mood === 'sad' ? 'Nolan está triste' : '';
   if (litterLabel.textContent !== label) litterLabel.textContent = label;
   litterLabel.hidden = !label;
   renderMeter('clean', Math.round((3 - waste) * 100 / 3));
-  if (litterBox.dataset.waste !== String(waste)) {
-    litterBox.dataset.waste = waste;
-    paintLitter(litterBox.firstElementChild, waste);
+  const previous = dropSlots.join(',');
+  dropSlots.forEach((drop, index) => { if (!visible.includes(drop)) dropSlots[index] = null; });
+  for (const drop of visible) {
+    if (!dropSlots.includes(drop)) dropSlots[dropSlots.indexOf(null)] = drop;
+  }
+  if (litterBox.dataset.drops !== dropSlots.join(',')) {
+    litterBox.dataset.drops = dropSlots.join(',');
+    paintLitter(litterBox.firstElementChild, dropSlots.flatMap((drop, index) => drop === null ? [] : [index]));
+  }
+  if (previous !== dropSlots.join(',') || litterDrops.hidden === cleaning) {
+    litterDrops.hidden = !cleaning;
+    litterDrops.replaceChildren(...dropSlots.flatMap((drop, index) => {
+      if (drop === null) return [];
+      const button = document.createElement('button');
+      const [x, y] = litterPilePositions[index];
+      button.type = 'button';
+      button.className = 'litter-drop';
+      button.style.left = `${100 * (x + 3) / 48}%`;
+      button.style.top = `${100 * (y + 2) / 26}%`;
+      button.setAttribute('aria-label', `Recoger caquita ${index + 1}`);
+      button.onclick = () => {
+        recordCare('clean', { drop, message: '¡Arenero limpio!', symbol: '✦' }, false);
+        if (!litterStatus(state).waste) setCleaning(false);
+        (litterDrops.querySelector('button') ?? cleanButton).focus({ preventScroll: true });
+      };
+      return [button];
+    }));
   }
   room.dataset.litterMood = mood;
   actor.setMood(mood);
@@ -233,14 +276,18 @@ function recordCare(key, details = {}, animate = true) {
   let effect = details.symbol ?? needs[key]?.effect;
   let text = details.message ?? needs[key]?.message;
   change((current) => {
-    const next = care(current, key, date);
+    const next = key === 'clean' ? scoopLitter(current, details.drop, date) : care(current, key, date);
     if (key === 'clean') {
       if (next === current) {
         text = 'El arenero ya está limpio.';
         effect = '';
         return current;
       }
-      if (litterStatus(next, date.getTime()).mood === 'sick') text = 'Arenero limpio. Nolan aún necesita ir al veterinario.';
+      const litter = litterStatus(next, date.getTime());
+      if (litter.waste) {
+        text = litter.waste === 1 ? 'Queda una caquita.' : `Quedan ${litter.waste} caquitas.`;
+        effect = '';
+      } else if (litter.mood === 'sick') text = 'Arenero limpio. Nolan aún necesita ir al veterinario.';
     }
     const stage = progress(next, date).stage;
     if (stage === progress(current, date).stage) return next;
@@ -252,13 +299,22 @@ function recordCare(key, details = {}, animate = true) {
   message(text, effect);
 }
 
+function setCleaning(active) {
+  cleaning = active;
+  room.classList.toggle('cleaning', active);
+  cleanButton.setAttribute('aria-pressed', String(active));
+  render();
+}
+
 function cleanRoomLitter() {
   roomCare.cancel();
-  recordCare('clean', { message: '¡Arenero limpio! Nolan vuelve a estar a gusto.', symbol: '✦' }, false);
+  setCleaning(!cleaning);
+  if (cleaning) message(litterStatus(state).waste ? 'Pala en mano. Toca cada caquita para recogerla.' : 'El arenero ya está limpio.');
 }
 
 function takeNolanToVet() {
   roomCare.cancel();
+  if (cleaning) setCleaning(false);
   let treated = false;
   change((current) => {
     const next = visitVet(current);
@@ -279,9 +335,17 @@ function updateMusicButtons() {
   }
 }
 
-function updateNap(phase) {
+function updateNap(phase, source = 'bed') {
+  if (source === 'tree') {
+    $('rest-label').textContent = phase === 'asleep' ? 'Despertar' : 'Siesta';
+    device.querySelector('[data-care=rest]').setAttribute('aria-pressed', String(phase === 'asleep'));
+    if (phase === 'asleep') message('Nolan se ha acurrucado en una cestita del rascador.');
+    else render();
+    return;
+  }
   dreaming = phase === 'asleep';
   room.classList.toggle('sleeping', dreaming);
+  room.dataset.napPlace = dreaming ? source : '';
   $('rest-label').textContent = phase === 'awake' ? 'Siesta' : 'Despertar';
   device.querySelector('[data-care=rest]').setAttribute('aria-pressed', String(phase !== 'awake'));
   setMusicMood(dreaming ? 'dream' : 'day');
@@ -805,28 +869,38 @@ $('floating-meters').innerHTML = Object.entries(meters).map(([key, need]) => `<d
   <progress id="small-${key}" aria-label="${need.label}" max="100"></progress>
 </div>`).join('');
 
+function paintCarrier(stage) {
+  paintCat(carrierCat, stage);
+  paintCat(carrierReaching, stage, { pose: 'carrier-reach' });
+}
+
 const decorEditor = mountDecorEditor(device, {
   activeRoom: () => state.activeRoom?.id ?? 'studio',
   read: (scene) => (scene === 'corner' ? state.cornerStyle : state.roomStyle)?.pieces ?? null,
-  readBed: (scene) => (scene === 'corner' ? state.cornerStyle : state.roomStyle)?.bed ?? { x: basketSpot.x, y: 100 - basketSpot.bottom },
-  previewBed: ({ x, y }) => {
-    room.dataset.bedX = x;
-    room.dataset.bedBottom = 100 - y;
-    const basket = $('nap-basket');
-    basket.style.left = `${x}%`;
-    basket.style.bottom = `${100 - y}%`;
+  readFixture: (scene, id) => (scene === 'corner' ? state.cornerStyle : state.roomStyle)?.[id] ?? (
+    id === 'bed' ? { x: basketSpot.x, y: 100 - basketSpot.bottom } : { x: 85, y: 83 }
+  ),
+  previewFixture: (id, { x, y }) => {
+    const element = id === 'bed' ? $('nap-basket') : litterBox;
+    if (id === 'bed') {
+      room.dataset.bedX = x;
+      room.dataset.bedBottom = 100 - y;
+    }
+    element.style.left = `${x}%`;
+    element.style.bottom = `${100 - y}%`;
   },
-  save: (pieces, scene, bed) => {
-    change((current) => saveRoomStyle(current, pieces, Date.now(), scene, bed));
+  save: (pieces, scene, { bed, litterBox }) => {
+    change((current) => saveRoomStyle(current, pieces, Date.now(), scene, bed, litterBox));
     message('El cuarto se ha guardado.');
   },
   beforeOpen: () => {
+    if (cleaning) setCleaning(false);
     roomCare.cancel();
     actor.hold();
     carrier.hidden = false;
     const stage = progress(state).stage;
-    paintCat(carrierCat, stage);
-    void spritesReady.then(() => { if (!carrier.hidden) paintCat(carrierCat, progress(state).stage); });
+    paintCarrier(stage);
+    void spritesReady.then(() => { if (!carrier.hidden) paintCarrier(progress(state).stage); });
   },
   afterClose: () => {
     carrier.hidden = true;
@@ -856,11 +930,21 @@ void spritesReady.then(() => {
 const roomCare = mountRoomCare(device, feedback, actor, giveCare);
 $('room-choice').onchange = (event) => {
   roomCare.cancel();
+  if (cleaning) setCleaning(false);
   const scene = event.target.value;
   change((current) => chooseRoom(current, scene));
   message(scene === 'corner' ? 'Nolan está en el rincón de Tania.' : 'Nolan está en su estudio.');
 };
-litterBox.onclick = cleanButton.onclick = cleanRoomLitter;
+cleanButton.onclick = cleanRoomLitter;
+device.addEventListener('click', (event) => {
+  if (cleaning && event.target.closest('[data-care]')) setCleaning(false);
+}, true);
+device.addEventListener('keydown', (event) => {
+  if (cleaning && event.key === 'Escape') {
+    setCleaning(false);
+    cleanButton.focus();
+  }
+});
 vetButton.onclick = takeNolanToVet;
 document.querySelectorAll('[data-dialog]').forEach((button) => {
   button.onclick = () => openDialog(button.dataset.dialog);
